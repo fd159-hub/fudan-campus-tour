@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { createGuidedTour } from './tour.js';
-import { createGroundWalk } from './walk.js';
+import { createGroundWalk } from './walk.js?v=0.9.1';
 import { buildFirstBuildingFront, buildSchoolGate } from './architecture.js';
 import { buildCampusPerimeter } from './perimeter.js';
 import { buildFirstFloorCorridor } from './corridor.js';
-import { buildSportsGrounds, sportsAreas } from './sports.js';
+import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.1';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -73,7 +73,7 @@ function createSite(){
  sports=buildSportsGrounds(scene);
  for(const area of Object.values(sportsAreas)){
   const el=document.createElement('button');el.className='map-label sports-label';el.textContent=area.name;
-  el.addEventListener('click',()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});focusSports(area);});
+  el.addEventListener('click',()=>openSports(area));
   $('#labels-layer').append(el);sportsLabels.push({el,area});
  }
  box(12,.12,22,24,-.07,-2,new THREE.MeshStandardMaterial({color:0xc4d3b5}));
@@ -86,11 +86,17 @@ function createSite(){
  }
  for(const st of stairMarkers){const el=document.createElement('span');el.className='map-label stair-label';el.textContent='樓梯';el.setAttribute('aria-label','樓梯位置示意');el.hidden=true;$('#labels-layer').append(el);st.el=el;}
 }
+function openSports(area){
+ leaveWalkForNavigation();tour?.stop({restore:false,focus:false});
+ $('#search').value='';focusSports(area);
+ if(innerWidth<=620)document.querySelector('.viewport').scrollIntoView({block:'start',behavior:'instant'});
+}
 function focusSports(area){
  Object.assign(state,{building:null,floor:'all',room:null});update();
  const target=new THREE.Vector3(area.x,0,area.z),position=new THREE.Vector3(...area.camera);
  position.sub(target).multiplyScalar(Math.max(1,1.12/camera.aspect)).add(target);
  animateTo(position,target);$('#view-name').textContent=area.name;
+ $('#detail-title').textContent=area.name;$('#detail-description').textContent=area.description;
 }
 function leaveWalkForNavigation(){if(walk?.active){walk.stop({restore:false,focus:false});home();}}
 function selectBuilding(id){leaveWalkForNavigation();tour?.stop({restore:false,focus:false});state.building=id;state.room=null;update();if(id)focusBuilding(id);else home();}
@@ -118,6 +124,10 @@ function renderRooms(){
  for(const r of list){const button=document.createElement('button');button.className='room'+(state.room===r.id?' active':'');const title=document.createElement('b');title.textContent=r.displayName;const sub=document.createElement('small');sub.textContent=`${r.building} · ${r.floor}${r.code?' · '+r.code:' · 無編碼'}`;button.append(title,sub);const note=roomNote(r);if(note){const e=document.createElement('em');e.textContent=note;button.append(e);}button.addEventListener('click',()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});state.room=r.id;state.building=r.buildingId;state.floor=r.floor;update();const mesh=roomMeshes.find(m=>m.userData.room===r.id);if(mesh){const p=mesh.getWorldPosition(new THREE.Vector3());animateTo(p.clone().add(new THREE.Vector3(-16,25,27)),p);}});container.append(button);}
 }
 function initUI(){
+ for(const link of document.querySelectorAll('[data-sports-area]'))link.addEventListener('click',event=>{
+  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();openSports(sportsAreas[link.dataset.sportsArea]);
+ });
  const nav=$('#buildings');for(const [i,b] of [{id:'all',name:'全校總覽'},...config.buildings].entries()){const button=document.createElement('button');button.className='building-button';button.dataset.id=b.id;const num=document.createElement('span');num.className='num';num.textContent=String(i).padStart(2,'0');const title=document.createElement('span');title.textContent=b.name;const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='↗';button.append(num,title,arrow);button.onclick=()=>selectBuilding(b.id==='all'?null:b.id);nav.append(button);}
  for(const f of floorNames){const button=document.createElement('button');button.className='floor-button';button.dataset.floor=f;button.textContent=f==='all'?'全棟':f;button.onclick=()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});state.floor=f;state.room=null;update();if(f==='B1')animateTo(new THREE.Vector3(-70,100,90),new THREE.Vector3(0,-3,0));};$('#floors').append(button);}
  $('#home').onclick=()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});state.building=null;state.floor='all';state.room=null;$('#search').value='';update();home();};$('#top').onclick=()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});home(true);};$('#search').oninput=()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});renderRooms();};$('#labels').onchange=()=>$('#labels-layer').hidden=!$('#labels').checked;
@@ -160,7 +170,7 @@ function frame(){
  for(const st of stairMarkers){const v=st.position.clone().project(camera);const enabled=$('#stairs').checked&&state.floor!=='all'&&state.floor===st.floor&&(!state.building||state.building===st.building);st.el.hidden=!enabled;st.el.style.left=`${(v.x*.5+.5)*width}px`;st.el.style.top=`${(-v.y*.5+.5)*height}px`;st.el.style.display=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1?'none':'';}
 }
 async function start(){
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.1')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,1000);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);
@@ -170,6 +180,8 @@ async function start(){
  renderer.domElement.addEventListener('pointerdown',e=>dragStart=[e.clientX,e.clientY]);
  renderer.domElement.addEventListener('pointerup',e=>{if(walk?.active)return;if(!dragStart||Math.hypot(e.clientX-dragStart[0],e.clientY-dragStart[1])>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickable.filter(m=>m.parent.visible),false)[0];if(hit){tour?.stop({restore:false,focus:false});state.building=hit.object.userData.building;state.room=hit.object.userData.room||null;update();}});
  update();$('#loading').hidden=true;frame();
+ const area=new URLSearchParams(location.search).get('area');
+ if(area&&Object.hasOwn(sportsAreas,area))openSports(sportsAreas[area]);
  window.campusDebug={state,data,config,floorGroups,roomMeshes,stairMarkers,scene,renderer,tour,walk};
 }
 start().catch(e=>{console.error(e);$('#loading').textContent='模型載入失敗。請重新整理網頁，並確認瀏覽器支援WebGL 2。錯誤：'+e.message;});

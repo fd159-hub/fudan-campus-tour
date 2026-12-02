@@ -7,13 +7,15 @@ const colors = { track: 0xb74735, green: 0x629854, blue: 0x2759b0, red: 0xb84935
 
 export const sportsAreas = {
   track: {
-    name: '操場與綜合球場', x: track.x, z: track.z,
+    name: '操場與綜合球場', description: '校園西側的紅色跑道圍繞綜合球場，西側沿圍牆設有看台。',
+    x: track.x, z: track.z,
     camera: [-122, 79, 54], walk: { x: -65, z: 31, yaw: 0.24, pitch: -0.09 },
     map: { x: track.x - track.radius, y: track.z - track.straight - track.radius,
       width: track.radius * 2, height: (track.straight + track.radius) * 2, rx: track.radius, fill: '#b74735' }
   },
   basketball: {
-    name: '籃球場', x: court.x, z: court.z,
+    name: '籃球場', description: '位於操場東側，綠色場地兩端可見藍色半圓、紅色禁區與籃架。',
+    x: court.x, z: court.z,
     camera: [-78, 52, 12], walk: { x: -46, z: -9.5, yaw: -0.31, pitch: -0.08 },
     map: { x: court.x - court.width / 2, y: court.z - court.depth / 2, width: court.width, height: court.depth, fill: '#629854' }
   }

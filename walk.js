@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { gateObstacles, gateView } from './architecture.js';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView } from './corridor.js';
-import { sportsAreas, sportsObstacles } from './sports.js';
+import { sportsAreas, sportsObstacles } from './sports.js?v=0.9.1';
 
 export function createGroundWalk({camera,controls,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');
