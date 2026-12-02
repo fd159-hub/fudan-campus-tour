@@ -1,0 +1,213 @@
+import * as THREE from 'three';
+
+// Photo-based placements in the existing campus model. Positive Z is south.
+const track = { x: -76, z: -5, straight: 25.5, radius: 17.5 };
+const court = { x: -40, z: -24, width: 25, depth: 37 };
+const colors = { track: 0xb74735, green: 0x629854, blue: 0x2759b0, red: 0xb84935, white: 0xf3eee0, yellow: 0xe2d269 };
+
+export const sportsAreas = {
+  track: {
+    name: '操場與綜合球場', x: track.x, z: track.z,
+    camera: [-122, 79, 54], walk: { x: -65, z: 31, yaw: 0.24, pitch: -0.09 },
+    map: { x: track.x - track.radius, y: track.z - track.straight - track.radius,
+      width: track.radius * 2, height: (track.straight + track.radius) * 2, rx: track.radius, fill: '#b74735' }
+  },
+  basketball: {
+    name: '籃球場', x: court.x, z: court.z,
+    camera: [-78, 52, 12], walk: { x: -46, z: -9.5, yaw: -0.31, pitch: -0.08 },
+    map: { x: court.x - court.width / 2, y: court.z - court.depth / 2, width: court.width, height: court.depth, fill: '#629854' }
+  }
+};
+
+const trackCourts = [{ z: -11, width: 18, length: 27 }, { z: 11.5, width: 18, length: 15 }];
+const courtHoops = [
+  { x: court.x, z: court.z - 15.5, angle: 0 },
+  { x: court.x, z: court.z + 15.5, angle: Math.PI },
+  { x: court.x - 11, z: court.z - 1, angle: Math.PI / 2, side: true },
+  { x: court.x + 11, z: court.z + 2, angle: -Math.PI / 2, side: true }
+];
+const trackHoops = [
+  { x: track.x, z: -26, angle: 0 },
+  { x: track.x, z: 4, angle: Math.PI },
+  { x: track.x, z: 2, angle: 0 }
+];
+const pergola = { x: -55.6, z: -27.3, width: 2.2, depth: 7 };
+const flag = { x: -55.8, z: -14 };
+const seats = Array.from({ length: 9 }, (_, i) => ({ x: -96.2, z: -37 + i * 8, width: 1.55, depth: 4.7 }));
+
+export const sportsObstacles = [
+  ...[...trackHoops, ...courtHoops].map(({ x, z }) => ({ x, z, width: .55, depth: .55 })),
+  ...[-1, 1].flatMap(dx => [-1, 1].map(dz => ({
+    x: pergola.x + dx * .95, z: pergola.z + dz * 3.25, width: .22, depth: .22
+  }))),
+  { ...flag, width: .75, depth: .75 },
+  ...seats
+];
+
+function arc(x, z, r, from = 0, to = Math.PI * 2, steps = 40) {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = from + (to - from) * i / steps;
+    return [x + r * Math.cos(angle), z + r * Math.sin(angle)];
+  });
+}
+
+function capsule(radius) {
+  return [
+    ...arc(track.x, track.z + track.straight, radius, 0, Math.PI),
+    ...arc(track.x, track.z - track.straight, radius, Math.PI, 2 * Math.PI)
+  ];
+}
+
+function rectangle(x, z, width, depth) {
+  return [
+    [x - width / 2, z - depth / 2], [x + width / 2, z - depth / 2],
+    [x + width / 2, z + depth / 2], [x - width / 2, z + depth / 2]
+  ];
+}
+
+export function buildSportsGrounds(scene) {
+  const group = new THREE.Group();
+  group.name = 'sports-grounds';
+  scene.add(group);
+  const markings = new Map();
+  const materials = new Map();
+
+  function mesh(geometry, color, parent = group) {
+    if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: .92 }));
+    const object = new THREE.Mesh(geometry, materials.get(color));
+    object.receiveShadow = true;
+    parent.add(object);
+    return object;
+  }
+
+  function surface(points, y, color) {
+    const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const object = mesh(new THREE.ShapeGeometry(shape), color);
+    object.rotation.x = -Math.PI / 2;
+    object.position.y = y;
+  }
+
+  function paint(points, { color = colors.white, width = .072, closed = false, y = -.045 } = {}) {
+    if (!markings.has(color)) markings.set(color, []);
+    const vertices = markings.get(color);
+    for (let i = 0; i < points.length - (closed ? 0 : 1); i++) {
+      const [x, z] = points[i], [nextX, nextZ] = points[(i + 1) % points.length];
+      const length = Math.hypot(nextX - x, nextZ - z);
+      const dx = (nextZ - z) / length * width / 2, dz = (x - nextX) / length * width / 2;
+      vertices.push(x + dx, y, z + dz, x - dx, y, z - dz, nextX - dx, y, nextZ - dz,
+        x + dx, y, z + dz, nextX - dx, y, nextZ - dz, nextX + dx, y, nextZ + dz);
+    }
+  }
+
+  function block(parent, x, y, z, width, height, depth, color) {
+    const object = mesh(new THREE.BoxGeometry(width, height, depth), color, parent);
+    object.position.set(x, y, z);
+    object.castShadow = height > .15;
+    return object;
+  }
+
+  surface(capsule(track.radius), -.12, colors.track);
+  surface(capsule(13.15), -.11, 0x325e91);
+  surface(capsule(12.85), -.10, colors.green);
+  surface(rectangle(-60.7, 0, 4.05, 87), -.13, colors.track);
+  for (let lane = 0; lane <= 5; lane++) {
+    const radius = 13.3 + lane * .83;
+    paint(capsule(radius), { closed: true, y: -.075 });
+    const x = track.x + radius;
+    paint([[x, -43.5], [x, -30.5]], { y: -.075 });
+    paint([[x, 20.5], [x, 43.5]], { y: -.075 });
+    if (lane < 5) {
+      const angle = -.2 - lane * .079;
+      const stagger = [radius, radius + .83].map(r => [
+        track.x + r * Math.cos(angle), track.z - track.straight + r * Math.sin(angle)
+      ]);
+      paint(stagger, { y: -.07 });
+    }
+  }
+  paint([[-62.7, 32], [-58.55, 32]], { width: .11, y: -.07 });
+
+  surface(rectangle(court.x, court.z, court.width, court.depth), -.11, colors.green);
+  surface(rectangle(-54.8, court.z, 4.2, court.depth + 2), -.13, 0xb9b8a0);
+  surface(rectangle(-26.9, court.z, 1.6, court.depth), -.12, 0x398f85);
+
+  function basketballLines(x, z, width, length, { full = true, blue = false } = {}) {
+    if (blue) surface(rectangle(x, z, width + 1.1, length + 1.1), -.09, colors.blue);
+    paint(rectangle(x, z, width, length), { closed: true });
+    if (full) {
+      paint([[x - width / 2, z], [x + width / 2, z]]);
+      if (!blue) surface(arc(x, z, 1.65, 0, Math.PI * 2, 40).slice(0, -1), -.065, colors.red);
+      paint(arc(x, z, 1.65));
+    }
+    for (const side of full ? [-1, 1] : [-1]) {
+      const baseline = z + side * length / 2;
+      const freeThrow = baseline - side * 4.5;
+      const [from, to] = side < 0 ? [0, Math.PI] : [Math.PI, 2 * Math.PI];
+      const threePoint = arc(x, baseline, Math.min(6.45, width / 2 - .6), from, to);
+      if (!blue) surface(threePoint, -.085, colors.blue);
+      surface(rectangle(x, (baseline + freeThrow) / 2, 4.4, 4.5), -.062, colors.red);
+      paint(rectangle(x, (baseline + freeThrow) / 2, 4.4, 4.5), { closed: true });
+      paint(threePoint);
+      paint(arc(x, freeThrow, 1.65));
+    }
+  }
+
+  for (const area of trackCourts) basketballLines(track.x, area.z, area.width, area.length, { full: area.length > 20, blue: true });
+  basketballLines(court.x, court.z, 16, 28);
+  for (const z of [-17.8, 10.1]) paint(rectangle(track.x, z, 23, 23), { color: colors.yellow, width: .055, closed: true });
+  for (const x of [court.x - 5.8, court.x + 5.8]) paint(rectangle(x, court.z, 9.2, 32.3), { width: .055, closed: true });
+
+  for (const [color, vertices] of markings) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.computeVertexNormals();
+    mesh(geometry, color);
+  }
+
+  function hoop({ x, z, angle, side }) {
+    const support = new THREE.Group();
+    support.position.set(x, -.12, z);
+    support.rotation.y = angle;
+    const pole = 0x236a9f, board = 0xe6e8dc, rim = 0xd45a31;
+    const height = side ? 2.55 : 3.04;
+    block(support, 0, .045, 0, .55, .09, .55, 0xa8ada1);
+    block(support, 0, height / 2, 0, .17, height, .17, pole);
+    block(support, 0, height + .04, .53, .105, .12, 1.12, pole);
+    block(support, 0, height + .28, 1, 1.65, .94, .07, board);
+    for (const xx of [-.27, .27]) block(support, xx, height + .15, 1.04, .025, .33, .015, rim);
+    for (const yy of [height, height + .31]) block(support, 0, yy, 1.04, .55, .025, .015, rim);
+    const ring = mesh(new THREE.TorusGeometry(.225, .018, 8, 28), rim, support);
+    ring.position.set(0, height - .015, 1.29);
+    ring.rotation.x = -Math.PI / 2;
+    const strands = [];
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5, b = a + Math.PI / 10;
+      strands.push(.221 * Math.cos(a), height - .028, 1.29 + .221 * Math.sin(a),
+        .13 * Math.cos(b), height - .35, 1.29 + .13 * Math.sin(b));
+    }
+    const net = new THREE.BufferGeometry();
+    net.setAttribute('position', new THREE.Float32BufferAttribute(strands, 3));
+    support.add(new THREE.LineSegments(net, new THREE.LineBasicMaterial({ color: 0xf3f1dd })));
+    group.add(support);
+  }
+
+  for (const basket of [...trackHoops, ...courtHoops]) hoop(basket);
+  for (const seat of seats) {
+    block(group, seat.x - .44, .18, seat.z, .67, .60, seat.depth, 0xa66959);
+    block(group, seat.x, .11, seat.z, 1.55, .37, seat.depth, 0xa69b82);
+  }
+  for (const dx of [-.95, .95]) {
+    for (const dz of [-3.25, 3.25]) block(group, pergola.x + dx, 1.08, pergola.z + dz, .13, 2.4, .13, 0x4c352c);
+    block(group, pergola.x + dx, 2.28, pergola.z, .15, .18, pergola.depth, 0x4c352c);
+  }
+  for (let i = 0; i < 9; i++) block(group, pergola.x, 2.4, pergola.z - 3.25 + i * .81, pergola.width, .10, .13, 0x4c352c);
+  for (const z of [-29.6, -28.2, -26.7, -25.3]) {
+    const foliage = mesh(new THREE.IcosahedronGeometry(.85, 1), 0x667c3d);
+    foliage.position.set(pergola.x, 2.46, z);
+    foliage.scale.set(1.25, .37, 1.3);
+  }
+  block(group, flag.x, .03, flag.z, .75, .3, .75, 0xa7a394);
+  block(group, flag.x, 2.9, flag.z, .075, 5.8, .075, 0xc2c8c3);
+  block(group, flag.x + .62, 5.37, flag.z, 1.19, .71, .028, 0xb73732);
+  block(group, flag.x + .30, 5.55, flag.z + .018, .55, .32, .022, 0x254c80);
+  return group;
+}

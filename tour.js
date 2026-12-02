@@ -5,7 +5,9 @@ export const tourStops=[
  {title:'低年級教室',location:'第三棟 · 2F · 3202',room:'room-3202',text:'一年一班位於第三棟二樓，同層也有其他一年級與二年級班級。樓層已切換，可旋轉模型查看教室的相對位置。'},
  {title:'創客教室',location:'第三棟 · 4F · 3403',room:'room-3403',text:'創客教室位於第三棟四樓。這一層也有自然與英語教室，完整名稱可在場域清單查看。'},
  {title:'圖書館與桌球教室',location:'活動中心 · 1F · 5102',room:'room-5102',text:'圖書館與桌球教室同在活動中心一樓，兩個空間相連。點選右側清單，也能切換查看桌球教室。'},
- {title:'禮堂',location:'活動中心 · 2F · 5202',room:'room-5202',text:'最後來到禮堂，挑高範圍由二樓延伸至四樓。完成導覽後，可以回到自由探索，繼續查看其他教室與樓層。'}
+ {title:'禮堂',location:'活動中心 · 2F · 5202',room:'room-5202',text:'禮堂的挑高範圍由二樓延伸至四樓。接著前往校園西側的運動場地。'},
+ {title:'操場與綜合球場',location:'校園西側',area:'track',text:'紅色跑道圍繞綠色綜合球場。從上方可看見跑道的彎道、直道和內場的藍色球區，跑道西側沿圍牆設有看台。'},
+ {title:'籃球場',location:'操場東側 · 校舍之間',area:'basketball',text:'綠色場地兩端有藍色半圓、紅色禁區和籃架。從籃球場西側可看見跑道與場邊棚架。'}
 ];
 export function createGuidedTour({onStart,onVisit,onExit}){
  const $=s=>document.querySelector(s),start=$('#tour-start'),panel=$('#tour-panel');

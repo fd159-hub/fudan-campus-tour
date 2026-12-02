@@ -5,6 +5,7 @@ import { createGroundWalk } from './walk.js';
 import { buildFirstBuildingFront, buildSchoolGate } from './architecture.js';
 import { buildCampusPerimeter } from './perimeter.js';
 import { buildFirstFloorCorridor } from './corridor.js';
+import { buildSportsGrounds, sportsAreas } from './sports.js';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -14,7 +15,8 @@ const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
 let transition=null,dragStart=null;
 let tour=null,tourReturn=null;
 let walk=null,walkReturn=null;
-let exterior, perimeter;
+let exterior, perimeter, sports;
+const sportsLabels=[];
 const white=new THREE.MeshStandardMaterial({color:0xe6e4da,roughness:.9});
 const wall=new THREE.MeshStandardMaterial({color:0xf1f0e5,roughness:1});
 const edgeMaterial=new THREE.LineBasicMaterial({color:0xaab6a0,transparent:true,opacity:.65});
@@ -68,13 +70,12 @@ function createFloor(b,f){
 }
 function createSite(){
  const ground=box(185,.2,145,-16,-.35,8,new THREE.MeshStandardMaterial({color:0xcecfca}));ground.receiveShadow=true;
- // Outdoor areas are approximate placements from the old illustrative campus map.
- const trackShape=new THREE.Shape();trackShape.absellipse(0,0,18,46,0,Math.PI*2,false,0);
- const track=new THREE.Mesh(new THREE.ShapeGeometry(trackShape,72),new THREE.MeshStandardMaterial({color:0xb4c0a2}));track.rotation.x=-Math.PI/2;track.position.set(-76,-.12,5);scene.add(track);
- const fieldShape=new THREE.Shape();fieldShape.absellipse(0,0,14.5,40.5,0,Math.PI*2,false,0);
- const field=new THREE.Mesh(new THREE.ShapeGeometry(fieldShape,72),new THREE.MeshStandardMaterial({color:0xcbd8b6}));field.rotation.x=-Math.PI/2;field.position.set(-76,-.1,5);scene.add(field);
- for(const s of [1,2,3]){const points=[];for(let i=0;i<=80;i++){const a=i/80*Math.PI*2;points.push(new THREE.Vector3(-76+(14.8+s*.85)*Math.cos(a),-.06,5+(41+s*1.25)*Math.sin(a)));}scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0xe2e8d9})));}
- box(20,.12,15,-38,-.07,-4,new THREE.MeshStandardMaterial({color:0xc4d3b5}));
+ sports=buildSportsGrounds(scene);
+ for(const area of Object.values(sportsAreas)){
+  const el=document.createElement('button');el.className='map-label sports-label';el.textContent=area.name;
+  el.addEventListener('click',()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});focusSports(area);});
+  $('#labels-layer').append(el);sportsLabels.push({el,area});
+ }
  box(12,.12,22,24,-.07,-2,new THREE.MeshStandardMaterial({color:0xc4d3b5}));
  box(67,.1,7,-5,-.1,41,new THREE.MeshStandardMaterial({color:0xececdf}));
  exterior=buildSchoolGate(scene);
@@ -85,6 +86,12 @@ function createSite(){
  }
  for(const st of stairMarkers){const el=document.createElement('span');el.className='map-label stair-label';el.textContent='樓梯';el.setAttribute('aria-label','樓梯位置示意');el.hidden=true;$('#labels-layer').append(el);st.el=el;}
 }
+function focusSports(area){
+ Object.assign(state,{building:null,floor:'all',room:null});update();
+ const target=new THREE.Vector3(area.x,0,area.z),position=new THREE.Vector3(...area.camera);
+ position.sub(target).multiplyScalar(Math.max(1,1.12/camera.aspect)).add(target);
+ animateTo(position,target);$('#view-name').textContent=area.name;
+}
 function leaveWalkForNavigation(){if(walk?.active){walk.stop({restore:false,focus:false});home();}}
 function selectBuilding(id){leaveWalkForNavigation();tour?.stop({restore:false,focus:false});state.building=id;state.room=null;update();if(id)focusBuilding(id);else home();}
 function update(){
@@ -92,7 +99,7 @@ function update(){
  // In basement mode the surface disappears so the three confirmed basement plates can be viewed.
  scene.children.filter(o=>o===scene.userData.ground).forEach(o=>o.visible=state.floor!=='B1');
  exterior.group.visible=exterior.plaza.visible=state.floor==='all'||state.floor==='1F';
- perimeter.visible=state.floor==='all'||state.floor==='1F';
+ perimeter.visible=sports.visible=state.floor==='all'||state.floor==='1F';
  for(const m of roomMeshes){const selected=state.room===m.userData.room;m.material.color.set(selected?0xd8b963:state.building&&m.userData.building!==state.building?0xe9eadd:0xdde6d1);}
  document.querySelectorAll('.building-button').forEach(el=>{const active=el.dataset.id===(state.building||'all');el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});
  document.querySelectorAll('.floor-button').forEach(el=>{const active=el.dataset.floor===state.floor;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});
@@ -118,6 +125,7 @@ function initUI(){
   onStart:()=>{walk?.stop({restore:true,focus:false});tourReturn={state:{...state},search:$('#search').value,position:camera.position.clone(),target:controls.target.clone()};},
   onVisit:stop=>{
    $('#search').value='';
+   if(stop.area){focusSports(sportsAreas[stop.area]);return;}
    if(!stop.room){state.building=null;state.floor='all';state.room=null;update();home();return;}
    const r=data.rooms.find(r=>r.id===stop.room),mesh=roomMeshes.find(m=>m.userData.room===stop.room);
    if(!r||!mesh)return;
@@ -144,6 +152,11 @@ function frame(){
  const northPoint=controls.target.clone().add(new THREE.Vector3(0,0,-10)).project(camera),centerPoint=controls.target.clone().project(camera);
  $('.north span').style.transform=`rotate(${Math.atan2((northPoint.x-centerPoint.x)*width,(northPoint.y-centerPoint.y)*height)}rad)`;
  for(const {el,b} of labels){const y=walk?.active?2.8:state.floor==='all'?17:state.floor==='B1'?-2:floorY(state.floor)+4;const v=new THREE.Vector3(b.x,y,b.z).project(camera);el.style.left=`${(v.x*.5+.5)*width}px`;el.style.top=`${(-v.y*.5+.5)*height}px`;el.style.display=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1||(state.floor==='B1'&&!b.basement)?'none':'';}
+ for(const {el,area} of sportsLabels){
+  const v=new THREE.Vector3(area.x,2,area.z).project(camera);
+  el.hidden=!sports.visible||walk?.active||v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1;
+  el.style.left=((v.x*.5+.5)*width)+"px";el.style.top=((-v.y*.5+.5)*height)+"px";
+ }
  for(const st of stairMarkers){const v=st.position.clone().project(camera);const enabled=$('#stairs').checked&&state.floor!=='all'&&state.floor===st.floor&&(!state.building||state.building===st.building);st.el.hidden=!enabled;st.el.style.left=`${(v.x*.5+.5)*width}px`;st.el.style.top=`${(-v.y*.5+.5)*height}px`;st.el.style.display=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1?'none':'';}
 }
 async function start(){

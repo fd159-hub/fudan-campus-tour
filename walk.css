@@ -2,3 +2,5 @@
 .walk-start{float:none;clear:both}
 .walk-panel{position:absolute;inset:0;z-index:3;pointer-events:none}.walk-toolbar,.walk-pad{pointer-events:auto}
 .walk-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.walk-actions button{white-space:nowrap}
+.walk-message:empty{display:none}
+@media(max-width:370px){.walk-toolbar{width:calc(100% - 160px)}.walk-pad{gap:3px}.walk-actions button{padding-inline:3px}}

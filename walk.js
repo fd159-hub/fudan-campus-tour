@@ -2,13 +2,19 @@ import * as THREE from 'three';
 import { gateObstacles, gateView } from './architecture.js';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView } from './corridor.js';
+import { sportsAreas, sportsObstacles } from './sports.js';
 
 export function createGroundWalk({camera,controls,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');
  const bounds=walkBounds,spawn=new THREE.Vector3(-7,1.65,34),radius=.42;
- const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles);
+ const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,sportsObstacles);
  const keys=new Set(),held=new Map();let active=false,saved=null,yaw=0,pitch=-.04,look=null,last=0,blockedAt=-Infinity;
  const svgNS='http://www.w3.org/2000/svg';
+ for(const area of Object.values(sportsAreas)){
+  const rect=document.createElementNS(svgNS,'rect');
+  for(const [key,value] of Object.entries(area.map))rect.setAttribute(key,value);
+  $('#walk-map-buildings').append(rect);
+ }
  for(const [areas,fill] of [[sidewalks,'#ba8073'],[wallObstacles,'#765c53']]){
   for(const p of areas){const rect=document.createElementNS(svgNS,'rect');for(const [key,value] of Object.entries({x:p.x-p.width/2,y:p.z-p.depth/2,width:p.width,height:p.depth,fill}))rect.setAttribute(key,value);$('#walk-map-buildings').append(rect);}
  }
@@ -30,6 +36,7 @@ export function createGroundWalk({camera,controls,canvas,config,onStart,onExit})
  };
  $('#walk-exit').onclick=()=>stop();$('#walk-reset').onclick=()=>reset();$('#walk-gate').onclick=()=>reset(gateView);
  $('#walk-corridor').onclick=()=>reset(corridorView);
+ for(const [id,area] of Object.entries(sportsAreas))$('#walk-'+id).onclick=()=>reset(area.walk);
  window.addEventListener('keydown',e=>{if(!active||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape'){e.preventDefault();stop();return;}const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key)){e.preventDefault();keys.add(key);}});
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
  canvas.addEventListener('pointerdown',e=>{if(!active||look||e.button!==0)return;e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
@@ -51,7 +58,7 @@ export function createGroundWalk({camera,controls,canvas,config,onStart,onExit})
     if(!blocked(camera.position.x,camera.position.z+dz/steps))camera.position.z+=dz/steps;else blockedAt=now;
    }
   }
-  camera.position.y=spawn.y;$('#walk-message').textContent=now-blockedAt<1200?'前方有牆面、校舍或步道邊界。':'';
+  camera.position.y=spawn.y;$('#walk-message').textContent=now-blockedAt<1200?'前方有設施、校舍或步道邊界。':'';
   $('#walk-map-position').setAttribute('cx',camera.position.x);$('#walk-map-position').setAttribute('cy',camera.position.z);
   $('#walk-map-heading').setAttribute('x1',camera.position.x);$('#walk-map-heading').setAttribute('y1',camera.position.z);$('#walk-map-heading').setAttribute('x2',camera.position.x-Math.sin(yaw)*9);$('#walk-map-heading').setAttribute('y2',camera.position.z-Math.cos(yaw)*9);
  }
