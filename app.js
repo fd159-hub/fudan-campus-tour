@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createGuidedTour } from './tour.js?v=0.9.3';
-import { createGroundWalk } from './walk.js?v=0.9.3';
+import { createGuidedTour } from './tour.js?v=0.9.4';
+import { createGroundWalk } from './walk.js?v=0.9.4';
 import { buildFirstBuildingFront, buildSchoolGate } from './architecture.js';
 import { buildCampusPerimeter } from './perimeter.js';
 import { buildFirstFloorCorridor } from './corridor.js';
-import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.3';
+import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.4';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -174,7 +174,7 @@ function frame(){
  for(const st of stairMarkers){const v=st.position.clone().project(camera);const enabled=$('#stairs').checked&&state.floor!=='all'&&state.floor===st.floor&&(!state.building||state.building===st.building);st.el.hidden=!enabled;st.el.style.left=`${(v.x*.5+.5)*width}px`;st.el.style.top=`${(-v.y*.5+.5)*height}px`;st.el.style.display=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1?'none':'';}
 }
 async function start(){
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.3')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.4')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,1000);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);

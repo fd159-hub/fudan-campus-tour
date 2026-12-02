@@ -7,7 +7,7 @@ const colors = { track: 0xb74735, green: 0x629854, blue: 0x2759b0, red: 0xb84935
 
 export const sportsAreas = {
   track: {
-    name: '操場與綜合球場', description: '紅色跑道圍繞中央一座全場及兩側各一座半場。全場中圈可看到復旦國小校徽。',
+    name: '操場與綜合球場', description: '操場白線是躲避球標線，中央為南北向，兩側半場各為東西向。中央全場中圈可看到復旦國小校徽。',
     x: track.x, z: track.z,
     labelX: track.x - 15,
     camera: [-23, 94, 23], walk: { x: -65, z: 31, yaw: 0.24, pitch: -0.09 },
@@ -15,7 +15,7 @@ export const sportsAreas = {
       width: track.radius * 2, height: (track.straight + track.radius) * 2, rx: track.radius, fill: '#b74735' }
   },
   basketball: {
-    name: '籃球場', description: '位於操場東側，綠色鋪面一路延伸至第二棟西側。',
+    name: '籃球場', description: '白線是南北向躲避球標線。綠色鋪面一路延伸至第二棟西側。',
     x: court.x, z: court.z,
     camera: [-78, 52, 12], walk: { x: -46, z: -9.5, yaw: -0.31, pitch: -0.08 },
     map: { x: court.x - court.width / 2, y: court.z - court.depth / 2, width: court.width, height: court.depth, fill: '#629854' }
@@ -103,9 +103,10 @@ export function buildSportsGrounds(scene, secondBuilding) {
     return object;
   }
 
-  function paint(points, { color = colors.white, width = .072, closed = false, y = .014 } = {}) {
-    if (!markings.has(color)) markings.set(color, []);
-    const vertices = markings.get(color);
+  function paint(points, { color = colors.white, width = .072, closed = false, y = .014, name } = {}) {
+    const key = name ?? color;
+    if (!markings.has(key)) markings.set(key, { color, vertices: [] });
+    const { vertices } = markings.get(key);
     for (let i = 0; i < points.length - (closed ? 0 : 1); i++) {
       const [x, z] = points[i], [nextX, nextZ] = points[(i + 1) % points.length];
       const length = Math.hypot(nextX - x, nextZ - z);
@@ -166,17 +167,15 @@ export function buildSportsGrounds(scene, secondBuilding) {
 
   function basketballLines(x, z, width, length, { ends = [-1, 1], name, emblem } = {}) {
     if (name) surface(rectangle(x, z, width + 1.1, length + 1.1), -.046, colors.blue).name = name;
-    paint(rectangle(x, z, width, length), { closed: true });
+    const line = { color: colors.yellow, width: .055 };
+    paint(rectangle(x, z, width, length), { ...line, closed: true });
     if (ends.length === 2) {
       if (emblem) {
         centerEmblem(x, z);
-        paint([[x - width / 2, z], [x - 1.65, z]]);
-        paint([[x + 1.65, z], [x + width / 2, z]]);
       } else {
-        paint([[x - width / 2, z], [x + width / 2, z]]);
         surface(arc(x, z, 1.65).slice(0, -1), -.016, colors.red);
       }
-      paint(arc(x, z, 1.65));
+      paint(arc(x, z, 1.65), line);
     }
     for (const side of ends) {
       const baseline = z + side * length / 2;
@@ -185,22 +184,41 @@ export function buildSportsGrounds(scene, secondBuilding) {
       const threePoint = arc(x, baseline, Math.min(6.45, width / 2 - .6), from, to);
       if (!name) surface(threePoint, -.046, colors.blue);
       surface(rectangle(x, (baseline + freeThrow) / 2, 4.4, 4.5), -.016, colors.red);
-      paint(rectangle(x, (baseline + freeThrow) / 2, 4.4, 4.5), { closed: true });
-      paint(threePoint);
-      paint(arc(x, freeThrow, 1.65));
+      paint(rectangle(x, (baseline + freeThrow) / 2, 4.4, 4.5), { ...line, closed: true });
+      paint(threePoint, line);
+      paint(arc(x, freeThrow, 1.65), line);
+    }
+  }
+
+  // The long axis follows the direction of play; the center line runs across it.
+  function dodgeballLines(name, x, z, width, depth, northSouth, centerGap = 0) {
+    const options = { name, width: .105, y: .022 };
+    paint(rectangle(x, z, width, depth), { ...options, closed: true });
+    if (northSouth) {
+      const left = x - width / 2, right = x + width / 2;
+      if (centerGap) {
+        paint([[left, z], [x - centerGap, z]], options);
+        paint([[x + centerGap, z], [right, z]], options);
+      } else {
+        paint([[left, z], [right, z]], options);
+      }
+    } else {
+      paint([[x, z - depth / 2], [x, z + depth / 2]], options);
     }
   }
 
   for (const area of trackCourts) basketballLines(track.x, area.z, 18, area.length, area);
   basketballLines(court.x, court.z, 16, 28);
-  for (const z of [-17.8, 10.1]) paint(rectangle(track.x, z, 23, 23), { color: colors.yellow, width: .055, closed: true });
-  for (const x of [court.x - 5.8, court.x + 5.8]) paint(rectangle(x, court.z, 9.2, 32.3), { width: .055, closed: true });
+  dodgeballLines('dodgeball-track-center', track.x, track.z, 21, 28, true, 1.65);
+  dodgeballLines('dodgeball-track-north', track.x, trackCourts[0].z, 22, 13, false);
+  dodgeballLines('dodgeball-track-south', track.x, trackCourts[2].z, 22, 13, false);
+  dodgeballLines('dodgeball-east-court', court.x, court.z, 19, 30, true);
 
-  for (const [color, vertices] of markings) {
+  for (const [key, { color, vertices }] of markings) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.computeVertexNormals();
-    mesh(geometry, color);
+    mesh(geometry, color).name = typeof key === 'string' ? key : '';
   }
 
   function hoop({ x, z, angle, side, name = '', directions = [angle] }) {
