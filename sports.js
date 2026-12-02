@@ -7,32 +7,37 @@ const colors = { track: 0xb74735, green: 0x629854, blue: 0x2759b0, red: 0xb84935
 
 export const sportsAreas = {
   track: {
-    name: '操場與綜合球場', description: '校園西側的紅色跑道圍繞綜合球場，西側沿圍牆設有看台。',
+    name: '操場與綜合球場', description: '紅色跑道圍繞中央一座全場及兩側各一座半場。全場中圈可看到復旦國小校徽。',
     x: track.x, z: track.z,
-    camera: [-122, 79, 54], walk: { x: -65, z: 31, yaw: 0.24, pitch: -0.09 },
+    labelX: track.x - 15,
+    camera: [-23, 94, 23], walk: { x: -65, z: 31, yaw: 0.24, pitch: -0.09 },
     map: { x: track.x - track.radius, y: track.z - track.straight - track.radius,
       width: track.radius * 2, height: (track.straight + track.radius) * 2, rx: track.radius, fill: '#b74735' }
   },
   basketball: {
-    name: '籃球場', description: '位於操場東側，綠色場地兩端可見藍色半圓、紅色禁區與籃架。',
+    name: '籃球場', description: '位於操場東側，綠色鋪面一路延伸至第二棟西側。',
     x: court.x, z: court.z,
     camera: [-78, 52, 12], walk: { x: -46, z: -9.5, yaw: -0.31, pitch: -0.08 },
     map: { x: court.x - court.width / 2, y: court.z - court.depth / 2, width: court.width, height: court.depth, fill: '#629854' }
   }
 };
 
-const trackCourts = [{ z: -11, width: 18, length: 27 }, { z: 11.5, width: 18, length: 15 }];
+const trackCourts = [
+  { name: 'track-north-half', z: track.z - 23.25, length: 15, ends: [1] },
+  { name: 'track-full-court', z: track.z, length: 27, ends: [-1, 1], emblem: true },
+  { name: 'track-south-half', z: track.z + 23.25, length: 15, ends: [-1] }
+];
 const courtHoops = [
   { x: court.x, z: court.z - 15.5, angle: 0 },
   { x: court.x, z: court.z + 15.5, angle: Math.PI },
   { x: court.x - 11, z: court.z - 1, angle: Math.PI / 2, side: true },
   { x: court.x + 11, z: court.z + 2, angle: -Math.PI / 2, side: true }
 ];
-const trackHoops = [
-  { x: track.x, z: -26, angle: 0 },
-  { x: track.x, z: 4, angle: Math.PI },
-  { x: track.x, z: 2, angle: 0 }
-];
+// Each gap has one shared pole with a basket facing into each adjoining court.
+const trackHoops = [-1, 1].map(side => ({
+  name: side < 0 ? 'track-north-hoops' : 'track-south-hoops',
+  x: track.x, z: track.z + side * 14.625, directions: [0, Math.PI]
+}));
 const pergola = { x: -55.6, z: -27.3, width: 2.2, depth: 7 };
 const flag = { x: -55.8, z: -14 };
 const seats = Array.from({ length: 9 }, (_, i) => ({ x: -96.2, z: -37 + i * 8, width: 1.55, depth: 4.7 }));
@@ -67,7 +72,15 @@ function rectangle(x, z, width, depth) {
   ];
 }
 
-export function buildSportsGrounds(scene) {
+export function basketballConnection(building) {
+  const west = court.x + court.width / 2;
+  const east = building.x - building.width / 2;
+  const north = building.z - building.depth / 2;
+  const south = Math.min(court.z + court.depth / 2, building.z + building.depth / 2);
+  return { x: west, y: north, width: east - west, height: south - north, fill: '#629854' };
+}
+
+export function buildSportsGrounds(scene, secondBuilding) {
   const group = new THREE.Group();
   group.name = 'sports-grounds';
   scene.add(group);
@@ -87,9 +100,10 @@ export function buildSportsGrounds(scene) {
     const object = mesh(new THREE.ShapeGeometry(shape), color);
     object.rotation.x = -Math.PI / 2;
     object.position.y = y;
+    return object;
   }
 
-  function paint(points, { color = colors.white, width = .072, closed = false, y = -.045 } = {}) {
+  function paint(points, { color = colors.white, width = .072, closed = false, y = .014 } = {}) {
     if (!markings.has(color)) markings.set(color, []);
     const vertices = markings.get(color);
     for (let i = 0; i < points.length - (closed ? 0 : 1); i++) {
@@ -109,8 +123,8 @@ export function buildSportsGrounds(scene) {
   }
 
   surface(capsule(track.radius), -.12, colors.track);
-  surface(capsule(13.15), -.11, 0x325e91);
-  surface(capsule(12.85), -.10, colors.green);
+  surface(capsule(13.15), -.095, 0x325e91);
+  surface(capsule(12.85), -.075, colors.green);
   surface(rectangle(-60.7, 0, 4.05, 87), -.13, colors.track);
   for (let lane = 0; lane <= 5; lane++) {
     const radius = 13.3 + lane * .83;
@@ -128,32 +142,56 @@ export function buildSportsGrounds(scene) {
   }
   paint([[-62.7, 32], [-58.55, 32]], { width: .11, y: -.07 });
 
-  surface(rectangle(court.x, court.z, court.width, court.depth), -.11, colors.green);
+  surface(rectangle(court.x, court.z, court.width, court.depth), -.075, colors.green);
+  const connection = basketballConnection(secondBuilding);
+  const { x: west, y: north, width, height } = connection;
+  surface(rectangle(west + width / 2, north + height / 2, width, height), -.075, colors.green).name = 'court-to-building-two';
   surface(rectangle(-54.8, court.z, 4.2, court.depth + 2), -.13, 0xb9b8a0);
-  surface(rectangle(-26.9, court.z, 1.6, court.depth), -.12, 0x398f85);
+  const courtNorth = court.z - court.depth / 2;
+  surface(rectangle(west + .8, (courtNorth + north) / 2, 1.6, north - courtNorth), -.075, 0x398f85);
 
-  function basketballLines(x, z, width, length, { full = true, blue = false } = {}) {
-    if (blue) surface(rectangle(x, z, width + 1.1, length + 1.1), -.09, colors.blue);
+  function centerEmblem(x, z) {
+    surface(arc(x, z, 1.65).slice(0, -1), -.013, colors.white);
+    const map = new THREE.TextureLoader().load(new URL('./school-logo.png', import.meta.url).href);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(3.16, 2.96),
+      new THREE.MeshBasicMaterial({ map, alphaTest: .05, toneMapped: false }));
+    logo.name = 'track-center-emblem';
+    logo.rotation.x = -Math.PI / 2;
+    logo.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    logo.position.set(x, .024, z);
+    group.add(logo);
+  }
+
+  function basketballLines(x, z, width, length, { ends = [-1, 1], name, emblem } = {}) {
+    if (name) surface(rectangle(x, z, width + 1.1, length + 1.1), -.046, colors.blue).name = name;
     paint(rectangle(x, z, width, length), { closed: true });
-    if (full) {
-      paint([[x - width / 2, z], [x + width / 2, z]]);
-      if (!blue) surface(arc(x, z, 1.65, 0, Math.PI * 2, 40).slice(0, -1), -.065, colors.red);
+    if (ends.length === 2) {
+      if (emblem) {
+        centerEmblem(x, z);
+        paint([[x - width / 2, z], [x - 1.65, z]]);
+        paint([[x + 1.65, z], [x + width / 2, z]]);
+      } else {
+        paint([[x - width / 2, z], [x + width / 2, z]]);
+        surface(arc(x, z, 1.65).slice(0, -1), -.016, colors.red);
+      }
       paint(arc(x, z, 1.65));
     }
-    for (const side of full ? [-1, 1] : [-1]) {
+    for (const side of ends) {
       const baseline = z + side * length / 2;
       const freeThrow = baseline - side * 4.5;
       const [from, to] = side < 0 ? [0, Math.PI] : [Math.PI, 2 * Math.PI];
       const threePoint = arc(x, baseline, Math.min(6.45, width / 2 - .6), from, to);
-      if (!blue) surface(threePoint, -.085, colors.blue);
-      surface(rectangle(x, (baseline + freeThrow) / 2, 4.4, 4.5), -.062, colors.red);
+      if (!name) surface(threePoint, -.046, colors.blue);
+      surface(rectangle(x, (baseline + freeThrow) / 2, 4.4, 4.5), -.016, colors.red);
       paint(rectangle(x, (baseline + freeThrow) / 2, 4.4, 4.5), { closed: true });
       paint(threePoint);
       paint(arc(x, freeThrow, 1.65));
     }
   }
 
-  for (const area of trackCourts) basketballLines(track.x, area.z, area.width, area.length, { full: area.length > 20, blue: true });
+  for (const area of trackCourts) basketballLines(track.x, area.z, 18, area.length, area);
   basketballLines(court.x, court.z, 16, 28);
   for (const z of [-17.8, 10.1]) paint(rectangle(track.x, z, 23, 23), { color: colors.yellow, width: .055, closed: true });
   for (const x of [court.x - 5.8, court.x + 5.8]) paint(rectangle(x, court.z, 9.2, 32.3), { width: .055, closed: true });
@@ -165,30 +203,38 @@ export function buildSportsGrounds(scene) {
     mesh(geometry, color);
   }
 
-  function hoop({ x, z, angle, side }) {
+  function hoop({ x, z, angle, side, name = '', directions = [angle] }) {
     const support = new THREE.Group();
+    support.name = name;
     support.position.set(x, -.12, z);
-    support.rotation.y = angle;
     const pole = 0x236a9f, board = 0xe6e8dc, rim = 0xd45a31;
     const height = side ? 2.55 : 3.04;
     block(support, 0, .045, 0, .55, .09, .55, 0xa8ada1);
     block(support, 0, height / 2, 0, .17, height, .17, pole);
-    block(support, 0, height + .04, .53, .105, .12, 1.12, pole);
-    block(support, 0, height + .28, 1, 1.65, .94, .07, board);
-    for (const xx of [-.27, .27]) block(support, xx, height + .15, 1.04, .025, .33, .015, rim);
-    for (const yy of [height, height + .31]) block(support, 0, yy, 1.04, .55, .025, .015, rim);
-    const ring = mesh(new THREE.TorusGeometry(.225, .018, 8, 28), rim, support);
-    ring.position.set(0, height - .015, 1.29);
-    ring.rotation.x = -Math.PI / 2;
-    const strands = [];
-    for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5, b = a + Math.PI / 10;
-      strands.push(.221 * Math.cos(a), height - .028, 1.29 + .221 * Math.sin(a),
-        .13 * Math.cos(b), height - .35, 1.29 + .13 * Math.sin(b));
+    const reach = directions.length > 1 ? 1.6 : 1;
+    const rimZ = reach + .29;
+    for (const direction of directions) {
+      const head = new THREE.Group();
+      head.rotation.y = direction;
+      support.add(head);
+      block(head, 0, height + .04, reach / 2, .105, .12, reach + .12, pole);
+      block(head, 0, height + .28, reach, 1.65, .94, .07, board);
+      for (const xx of [-.27, .27]) block(head, xx, height + .15, reach + .04, .025, .33, .015, rim);
+      for (const yy of [height, height + .31]) block(head, 0, yy, reach + .04, .55, .025, .015, rim);
+      const ring = mesh(new THREE.TorusGeometry(.225, .018, 8, 28), rim, head);
+      ring.name = 'basket-rim';
+      ring.position.set(0, height - .015, rimZ);
+      ring.rotation.x = -Math.PI / 2;
+      const strands = [];
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 5, b = a + Math.PI / 10;
+        strands.push(.221 * Math.cos(a), height - .028, rimZ + .221 * Math.sin(a),
+          .13 * Math.cos(b), height - .35, rimZ + .13 * Math.sin(b));
+      }
+      const net = new THREE.BufferGeometry();
+      net.setAttribute('position', new THREE.Float32BufferAttribute(strands, 3));
+      head.add(new THREE.LineSegments(net, new THREE.LineBasicMaterial({ color: 0xf3f1dd })));
     }
-    const net = new THREE.BufferGeometry();
-    net.setAttribute('position', new THREE.Float32BufferAttribute(strands, 3));
-    support.add(new THREE.LineSegments(net, new THREE.LineBasicMaterial({ color: 0xf3f1dd })));
     group.add(support);
   }
 

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createGuidedTour } from './tour.js';
-import { createGroundWalk } from './walk.js?v=0.9.2';
+import { createGuidedTour } from './tour.js?v=0.9.3';
+import { createGroundWalk } from './walk.js?v=0.9.3';
 import { buildFirstBuildingFront, buildSchoolGate } from './architecture.js';
 import { buildCampusPerimeter } from './perimeter.js';
 import { buildFirstFloorCorridor } from './corridor.js';
-import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.2';
+import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.3';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -70,7 +70,7 @@ function createFloor(b,f){
 }
 function createSite(){
  const ground=box(185,.2,145,-16,-.35,8,new THREE.MeshStandardMaterial({color:0xcecfca}));ground.receiveShadow=true;
- sports=buildSportsGrounds(scene);
+ sports=buildSportsGrounds(scene,config.floorLayouts['B2:1F'].envelope);
  for(const area of Object.values(sportsAreas)){
   const el=document.createElement('button');el.className='map-label sports-label';el.textContent=area.name;
   el.addEventListener('click',()=>openSports(area));
@@ -167,14 +167,14 @@ function frame(){
  $('.north span').style.transform=`rotate(${Math.atan2((northPoint.x-centerPoint.x)*width,(northPoint.y-centerPoint.y)*height)}rad)`;
  for(const {el,b} of labels){const y=walk?.active?2.8:state.floor==='all'?17:state.floor==='B1'?-2:floorY(state.floor)+4;const v=new THREE.Vector3(b.x,y,b.z).project(camera);el.style.left=`${(v.x*.5+.5)*width}px`;el.style.top=`${(-v.y*.5+.5)*height}px`;el.style.display=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1||(state.floor==='B1'&&!b.basement)?'none':'';}
  for(const {el,area} of sportsLabels){
-  const v=new THREE.Vector3(area.x,2,area.z).project(camera);
+  const v=new THREE.Vector3(area.labelX??area.x,2,area.z).project(camera);
   el.hidden=!sports.visible||walk?.active||v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1;
   el.style.left=((v.x*.5+.5)*width)+"px";el.style.top=((-v.y*.5+.5)*height)+"px";
  }
  for(const st of stairMarkers){const v=st.position.clone().project(camera);const enabled=$('#stairs').checked&&state.floor!=='all'&&state.floor===st.floor&&(!state.building||state.building===st.building);st.el.hidden=!enabled;st.el.style.left=`${(v.x*.5+.5)*width}px`;st.el.style.top=`${(-v.y*.5+.5)*height}px`;st.el.style.display=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1?'none':'';}
 }
 async function start(){
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.2')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.3')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,1000);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);

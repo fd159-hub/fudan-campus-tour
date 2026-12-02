@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { gateObstacles, gateView } from './architecture.js';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView } from './corridor.js';
-import { sportsAreas, sportsObstacles } from './sports.js?v=0.9.2';
+import { basketballConnection, sportsAreas, sportsObstacles } from './sports.js?v=0.9.3';
 
 export function createGroundWalk({camera,controls,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');
@@ -10,9 +10,11 @@ export function createGroundWalk({camera,controls,canvas,config,onStart,onExit})
  const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,sportsObstacles);
  const keys=new Set(),held=new Map();let active=false,saved=null,yaw=0,pitch=-.04,look=null,last=0,blockedAt=-Infinity;
  const svgNS='http://www.w3.org/2000/svg';
- for(const area of Object.values(sportsAreas)){
+ const sportsMap=Object.values(sportsAreas).map(area=>area.map);
+ sportsMap.push(basketballConnection(config.floorLayouts['B2:1F'].envelope));
+ for(const area of sportsMap){
   const rect=document.createElementNS(svgNS,'rect');
-  for(const [key,value] of Object.entries(area.map))rect.setAttribute(key,value);
+  for(const [key,value] of Object.entries(area))rect.setAttribute(key,value);
   $('#walk-map-buildings').append(rect);
  }
  for(const [areas,fill] of [[sidewalks,'#ba8073'],[wallObstacles,'#765c53']]){
