@@ -15,9 +15,9 @@ export const sportsAreas = {
       width: track.radius * 2, height: (track.straight + track.radius) * 2, rx: track.radius, fill: '#b74735' }
   },
   basketball: {
-    name: '籃球場', description: '白線是南北向躲避球標線。綠色鋪面一路延伸至第二棟西側。',
+    name: '籃球場', description: '白線是南北向躲避球標線。綠色鋪面接到第一棟北側與第二棟西側，第二棟外廊沿牆設有排水溝。',
     x: court.x, z: court.z,
-    camera: [-78, 52, 12], walk: { x: -46, z: -9.5, yaw: -0.31, pitch: -0.08 },
+    camera: [-78, 52, 12], walk: { x: -19.5, z: -2.8, yaw: .22, pitch: -.025 },
     map: { x: court.x - court.width / 2, y: court.z - court.depth / 2, width: court.width, height: court.depth, fill: '#629854' }
   }
 };
@@ -27,12 +27,15 @@ const trackCourts = [
   { name: 'track-full-court', z: track.z, length: 27, ends: [-1, 1], emblem: true },
   { name: 'track-south-half', z: track.z + 23.25, length: 15, ends: [-1] }
 ];
-const courtHoops = [
-  { x: court.x, z: court.z - 15.5, angle: 0 },
-  { x: court.x, z: court.z + 15.5, angle: Math.PI },
-  { x: court.x - 11, z: court.z - 1, angle: Math.PI / 2, side: true },
-  { x: court.x + 11, z: court.z + 2, angle: -Math.PI / 2, side: true }
-];
+function courtHoops(secondBuilding) {
+  return [
+    { x: court.x, z: court.z - 15.5, angle: 0 },
+    { x: court.x, z: court.z + 15.5, angle: Math.PI },
+    { x: court.x - 11, z: court.z - 1, angle: Math.PI / 2, side: true },
+    { x: secondBuilding.x - secondBuilding.width / 2 - 3.8, z: court.z + 2,
+      angle: -Math.PI / 2, side: true, name: 'basket-by-building-two' }
+  ];
+}
 // Each gap has one shared pole with a basket facing into each adjoining court.
 const trackHoops = [-1, 1].map(side => ({
   name: side < 0 ? 'track-north-hoops' : 'track-south-hoops',
@@ -42,14 +45,18 @@ const pergola = { x: -55.6, z: -27.3, width: 2.2, depth: 7 };
 const flag = { x: -55.8, z: -14 };
 const seats = Array.from({ length: 9 }, (_, i) => ({ x: -96.2, z: -37 + i * 8, width: 1.55, depth: 4.7 }));
 
-export const sportsObstacles = [
-  ...[...trackHoops, ...courtHoops].map(({ x, z }) => ({ x, z, width: .55, depth: .55 })),
+const fixedObstacles = [
   ...[-1, 1].flatMap(dx => [-1, 1].map(dz => ({
     x: pergola.x + dx * .95, z: pergola.z + dz * 3.25, width: .22, depth: .22
   }))),
   { ...flag, width: .75, depth: .75 },
   ...seats
 ];
+
+export function sportsObstacles(secondBuilding) {
+  return [...fixedObstacles, ...[...trackHoops, ...courtHoops(secondBuilding)].map(
+    ({ x, z }) => ({ x, z, width: .55, depth: .55 }))];
+}
 
 function arc(x, z, r, from = 0, to = Math.PI * 2, steps = 40) {
   return Array.from({ length: steps + 1 }, (_, i) => {
@@ -72,15 +79,19 @@ function rectangle(x, z, width, depth) {
   ];
 }
 
-export function basketballConnection(building) {
-  const west = court.x + court.width / 2;
-  const east = building.x - building.width / 2;
-  const north = building.z - building.depth / 2;
-  const south = Math.min(court.z + court.depth / 2, building.z + building.depth / 2);
-  return { x: west, y: north, width: east - west, height: south - north, fill: '#629854' };
+export function basketballConnections(firstBuilding, secondBuilding) {
+  const seam = court.x + court.width / 2;
+  const east = secondBuilding.x - secondBuilding.width / 2;
+  const north = secondBuilding.z - secondBuilding.depth / 2;
+  const south = firstBuilding.z - firstBuilding.depth / 2;
+  const courtSouth = court.z + court.depth / 2;
+  return [
+    { x: seam - court.width, y: courtSouth, width: court.width, height: south - courtSouth, fill: '#629854' },
+    { x: seam, y: north, width: east - seam, height: south - north, fill: '#629854' }
+  ];
 }
 
-export function buildSportsGrounds(scene, secondBuilding) {
+export function buildSportsGrounds(scene, firstBuilding, secondBuilding) {
   const group = new THREE.Group();
   group.name = 'sports-grounds';
   scene.add(group);
@@ -144,12 +155,20 @@ export function buildSportsGrounds(scene, secondBuilding) {
   paint([[-62.7, 32], [-58.55, 32]], { width: .11, y: -.07 });
 
   surface(rectangle(court.x, court.z, court.width, court.depth), -.075, colors.green);
-  const connection = basketballConnection(secondBuilding);
-  const { x: west, y: north, width, height } = connection;
-  surface(rectangle(west + width / 2, north + height / 2, width, height), -.075, colors.green).name = 'court-to-building-two';
+  const connections = basketballConnections(firstBuilding, secondBuilding);
+  for (const [index, { x, y, width, height }] of connections.entries()) {
+    surface(rectangle(x + width / 2, y + height / 2, width, height), -.075, colors.green).name =
+      index === 0 ? 'court-to-building-one' : 'court-to-building-two';
+  }
+  const { x: west, y: north, width, height } = connections[1];
   surface(rectangle(-54.8, court.z, 4.2, court.depth + 2), -.13, 0xb9b8a0);
   const courtNorth = court.z - court.depth / 2;
   surface(rectangle(west + .8, (courtNorth + north) / 2, 1.6, north - courtNorth), -.075, 0x398f85);
+  const grateX = west + width - .24;
+  surface(rectangle(grateX, north + height / 2, .30, height), -.041, 0x424a47).name = 'court-drain-building-two';
+  for (let z = north + .09; z < north + height - .03; z += .16) {
+    paint([[grateX - .14, z], [grateX + .14, z]], { color: 0x747975, width: .022, y: -.026 });
+  }
 
   function centerEmblem(x, z) {
     surface(arc(x, z, 1.65).slice(0, -1), -.013, colors.white);
@@ -256,7 +275,7 @@ export function buildSportsGrounds(scene, secondBuilding) {
     group.add(support);
   }
 
-  for (const basket of [...trackHoops, ...courtHoops]) hoop(basket);
+  for (const basket of [...trackHoops, ...courtHoops(secondBuilding)]) hoop(basket);
   for (const seat of seats) {
     block(group, seat.x - .44, .18, seat.z, .67, .60, seat.depth, 0xa66959);
     block(group, seat.x, .11, seat.z, 1.55, .37, seat.depth, 0xa69b82);

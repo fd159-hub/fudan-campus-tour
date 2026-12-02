@@ -43,6 +43,46 @@ function repeatedBlocks(group, material, blocks) {
   group.add(mesh);
 }
 
+export function buildSecondBuildingCourtSide(parent, envelope, floor, y, floorHeight) {
+  const group = new THREE.Group();
+  group.name = 'building-two-court-side-' + floor;
+  parent.add(group);
+
+  const west = envelope.x - envelope.width / 2;
+  const north = envelope.z - envelope.depth / 2;
+  const bays = 7;
+  const bayWidth = envelope.depth / bays;
+  const ground = floor === '1F';
+  const lowWall = ground ? 1.13 : .94;
+
+  block(group, rose, west, y + lowWall / 2, envelope.z, .23, lowWall, envelope.depth);
+  block(group, roseLight, west - .03, y + lowWall, envelope.z, .32, .10, envelope.depth);
+  block(group, rose, west + .58, y + floorHeight - .32, envelope.z, 1.39, .58, envelope.depth);
+  block(group, cream, west + .97, y + floorHeight - .56, envelope.z, 1.76, .11, envelope.depth);
+  if (ground) block(group, rose, west + .02, y + .36, envelope.z, .26, .76, envelope.depth);
+
+  const piers = [], doors = [], slots = [];
+  for (let index = 0; index <= bays; index++) {
+    const z = north + index * bayWidth;
+    piers.push([west + .05, y + floorHeight / 2, z, .48, floorHeight - .24, .29]);
+    if (index === bays) continue;
+    const center = z + bayWidth / 2;
+    doors.push([west + 1.7, y + 1.47, center, .08, 2.30, bayWidth * .73]);
+    for (const offset of [-1, 0, 1]) slots.push(
+      [west - .121, y + lowWall - .27, center + offset * bayWidth / 4, .012, .10, bayWidth * .16]);
+  }
+  repeatedBlocks(group, roseLight, piers);
+  repeatedBlocks(group, glazing, doors);
+  repeatedBlocks(group, roof, slots);
+
+  if (ground) {
+    const pipes = [.17, .66, .93].map(fraction => (
+      [west - .18, y + floorHeight / 2, north + envelope.depth * fraction, .09, floorHeight, .09]));
+    repeatedBlocks(group, glazing, pipes);
+  }
+  return group;
+}
+
 function textSign(text, width, height, color, vertical = false) {
   const canvas = document.createElement('canvas');
   canvas.width = vertical ? 128 : 1024;

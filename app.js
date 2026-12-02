@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createGuidedTour } from './tour.js?v=0.9.4';
-import { createGroundWalk } from './walk.js?v=0.9.4';
-import { buildFirstBuildingFront, buildSchoolGate } from './architecture.js';
+import { createGuidedTour } from './tour.js?v=0.9.5';
+import { createGroundWalk } from './walk.js?v=0.9.5';
+import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.5';
 import { buildCampusPerimeter } from './perimeter.js';
 import { buildFirstFloorCorridor } from './corridor.js';
-import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.4';
+import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.5';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -41,7 +41,9 @@ function createFloor(b,f){
  const h=config.floorHeight-.45;
  const e=layout.envelope;
  const firstBuildingGround=b.id==='B1'&&f==='1F';
- for(const [x,z,w,d] of firstBuildingGround?[]:[[e.x,e.z-e.depth/2,e.width,.22],[e.x-e.width/2,e.z,.22,e.depth],[e.x+e.width/2,e.z,.22,e.depth]]){
+ const walls=[[e.x,e.z-e.depth/2,e.width,.22],[e.x+e.width/2,e.z,.22,e.depth]];
+ if(b.id!=='B2')walls.push([e.x-e.width/2,e.z,.22,e.depth]);
+ for(const [x,z,w,d] of firstBuildingGround?[]:walls){
   const mesh=box(w,h,d,x,y+h/2+.15,z,wall,g);mesh.userData={building:b.id};pickable.push(mesh);
  }
  for(const v of layout.voids){
@@ -66,11 +68,15 @@ function createFloor(b,f){
   }
  }
  if(b.id==='B1')buildFirstBuildingFront(g,b,f,y,config.floorHeight);
+ if(b.id==='B2'){
+  const facade=buildSecondBuildingCourtSide(g,e,f,y,config.floorHeight);
+  for(const mesh of facade.children){mesh.userData={building:b.id};pickable.push(mesh);}
+ }
  if(firstBuildingGround)buildFirstFloorCorridor(g);
 }
 function createSite(){
  const ground=box(185,.2,145,-16,-.35,8,new THREE.MeshStandardMaterial({color:0xcecfca}));ground.receiveShadow=true;
- sports=buildSportsGrounds(scene,config.floorLayouts['B2:1F'].envelope);
+ sports=buildSportsGrounds(scene,config.floorLayouts['B1:1F'].envelope,config.floorLayouts['B2:1F'].envelope);
  for(const area of Object.values(sportsAreas)){
   const el=document.createElement('button');el.className='map-label sports-label';el.textContent=area.name;
   el.addEventListener('click',()=>openSports(area));
@@ -174,7 +180,7 @@ function frame(){
  for(const st of stairMarkers){const v=st.position.clone().project(camera);const enabled=$('#stairs').checked&&state.floor!=='all'&&state.floor===st.floor&&(!state.building||state.building===st.building);st.el.hidden=!enabled;st.el.style.left=`${(v.x*.5+.5)*width}px`;st.el.style.top=`${(-v.y*.5+.5)*height}px`;st.el.style.display=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1?'none':'';}
 }
 async function start(){
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.4')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.5')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,1000);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);
@@ -182,7 +188,7 @@ async function start(){
  scene.add(new THREE.HemisphereLight(0xffffff,0x9aaa86,2.6));const sun=new THREE.DirectionalLight(0xfff9e7,3);sun.position.set(-60,100,40);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-130,right:130,top:100,bottom:-100,near:1,far:300});sun.shadow.bias=-.001;scene.add(sun);
  createSite();scene.userData.ground=scene.children.find(o=>o.isMesh);initUI();resize();new ResizeObserver(resize).observe($('#scene'));
  renderer.domElement.addEventListener('pointerdown',e=>dragStart=[e.clientX,e.clientY]);
- renderer.domElement.addEventListener('pointerup',e=>{if(walk?.active)return;if(!dragStart||Math.hypot(e.clientX-dragStart[0],e.clientY-dragStart[1])>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickable.filter(m=>m.parent.visible),false)[0];if(hit){tour?.stop({restore:false,focus:false});state.building=hit.object.userData.building;state.room=hit.object.userData.room||null;update();}});
+ renderer.domElement.addEventListener('pointerup',e=>{if(walk?.active)return;if(!dragStart||Math.hypot(e.clientX-dragStart[0],e.clientY-dragStart[1])>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickable.filter(m=>m.parent.visible&&m.parent.parent.visible),false)[0];if(hit){tour?.stop({restore:false,focus:false});state.building=hit.object.userData.building;state.room=hit.object.userData.room||null;update();}});
  update();$('#loading').hidden=true;frame();
  const area=new URLSearchParams(location.search).get('area');
  if(area&&Object.hasOwn(sportsAreas,area))openSports(sportsAreas[area]);
