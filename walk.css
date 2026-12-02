@@ -4,3 +4,4 @@
 .walk-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.walk-actions button{white-space:nowrap}
 .walk-message:empty{display:none}
 @media(max-width:370px){.walk-toolbar{width:calc(100% - 160px)}.walk-pad{gap:3px}.walk-actions button{padding-inline:3px}}
+#walk-exit{grid-column:1/-1}

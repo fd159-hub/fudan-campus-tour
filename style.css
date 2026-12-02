@@ -3,3 +3,4 @@
 .stair-label{font-size:10px;padding:4px 7px;color:#77581d;background:#fff4d6;border-color:#b99751;pointer-events:none}
 
 .sports-nav{display:grid;grid-template-columns:1fr;gap:6px;margin:0 0 18px;overflow:visible}.sports-nav a{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:8px 10px;gap:4px;background:#f0f5e5;border:1px solid var(--line);border-radius:var(--button-radius);color:var(--green);text-decoration:none;font-size:12px;font-weight:700}.sports-nav a:hover{border-color:var(--green)}.sports-nav a[aria-current=true]{background:var(--lime);border-color:var(--green);color:var(--ink)}.sports-nav span{color:var(--green)}@media(max-width:620px){.sports-nav{grid-template-columns:1fr 1fr;margin-bottom:10px}}
+@media(max-width:620px){.sports-nav [data-sports-area=elephant]{grid-column:1/-1}}

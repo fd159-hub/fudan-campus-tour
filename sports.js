@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildTrackside, elephantArea, tracksideObstacles } from './trackside.js?v=0.9.6';
 
 // Photo-based placements in the existing campus model. Positive Z is south.
 const track = { x: -76, z: -5, straight: 25.5, radius: 17.5 };
@@ -7,10 +8,10 @@ const colors = { track: 0xb74735, green: 0x629854, blue: 0x2759b0, red: 0xb84935
 
 export const sportsAreas = {
   track: {
-    name: '操場與綜合球場', description: '操場白線是躲避球標線，中央為南北向，兩側半場各為東西向。中央全場中圈可看到復旦國小校徽。',
+    name: '操場與綜合球場', description: '沿跑道可看見榮譽台、西側階梯看台與北側攀爬架。中央全場中圈是復旦國小校徽。',
     x: track.x, z: track.z,
     labelX: track.x - 15,
-    camera: [-23, 94, 23], walk: { x: -65, z: 31, yaw: 0.24, pitch: -0.09 },
+    camera: [-23, 94, 23], walk: { x: -64.22, z: 30.38, yaw: -.70, pitch: -.03 },
     map: { x: track.x - track.radius, y: track.z - track.straight - track.radius,
       width: track.radius * 2, height: (track.straight + track.radius) * 2, rx: track.radius, fill: '#b74735' }
   },
@@ -19,7 +20,8 @@ export const sportsAreas = {
     x: court.x, z: court.z,
     camera: [-78, 52, 12], walk: { x: -19.5, z: -2.8, yaw: .22, pitch: -.025 },
     map: { x: court.x - court.width / 2, y: court.z - court.depth / 2, width: court.width, height: court.depth, fill: '#629854' }
-  }
+  },
+  elephant: elephantArea
 };
 
 const trackCourts = [
@@ -43,14 +45,13 @@ const trackHoops = [-1, 1].map(side => ({
 }));
 const pergola = { x: -55.6, z: -27.3, width: 2.2, depth: 7 };
 const flag = { x: -55.8, z: -14 };
-const seats = Array.from({ length: 9 }, (_, i) => ({ x: -96.2, z: -37 + i * 8, width: 1.55, depth: 4.7 }));
 
 const fixedObstacles = [
   ...[-1, 1].flatMap(dx => [-1, 1].map(dz => ({
     x: pergola.x + dx * .95, z: pergola.z + dz * 3.25, width: .22, depth: .22
   }))),
   { ...flag, width: .75, depth: .75 },
-  ...seats
+  ...tracksideObstacles
 ];
 
 export function sportsObstacles(secondBuilding) {
@@ -276,10 +277,6 @@ export function buildSportsGrounds(scene, firstBuilding, secondBuilding) {
   }
 
   for (const basket of [...trackHoops, ...courtHoops(secondBuilding)]) hoop(basket);
-  for (const seat of seats) {
-    block(group, seat.x - .44, .18, seat.z, .67, .60, seat.depth, 0xa66959);
-    block(group, seat.x, .11, seat.z, 1.55, .37, seat.depth, 0xa69b82);
-  }
   for (const dx of [-.95, .95]) {
     for (const dz of [-3.25, 3.25]) block(group, pergola.x + dx, 1.08, pergola.z + dz, .13, 2.4, .13, 0x4c352c);
     block(group, pergola.x + dx, 2.28, pergola.z, .15, .18, pergola.depth, 0x4c352c);
@@ -294,5 +291,6 @@ export function buildSportsGrounds(scene, firstBuilding, secondBuilding) {
   block(group, flag.x, 2.9, flag.z, .075, 5.8, .075, 0xc2c8c3);
   block(group, flag.x + .62, 5.37, flag.z, 1.19, .71, .028, 0xb73732);
   block(group, flag.x + .30, 5.55, flag.z + .018, .55, .32, .022, 0x254c80);
+  buildTrackside(group);
   return group;
 }
