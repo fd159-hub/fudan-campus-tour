@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { createGuidedTour } from './tour.js';
-import { createGroundWalk } from './walk.js?v=0.9.1';
+import { createGroundWalk } from './walk.js?v=0.9.2';
 import { buildFirstBuildingFront, buildSchoolGate } from './architecture.js';
 import { buildCampusPerimeter } from './perimeter.js';
 import { buildFirstFloorCorridor } from './corridor.js';
-import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.1';
+import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.2';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -97,10 +97,14 @@ function focusSports(area){
  position.sub(target).multiplyScalar(Math.max(1,1.12/camera.aspect)).add(target);
  animateTo(position,target);$('#view-name').textContent=area.name;
  $('#detail-title').textContent=area.name;$('#detail-description').textContent=area.description;
+ for(const link of document.querySelectorAll('[data-sports-area]')){
+  if(sportsAreas[link.dataset.sportsArea]===area)link.setAttribute('aria-current','true');
+ }
 }
 function leaveWalkForNavigation(){if(walk?.active){walk.stop({restore:false,focus:false});home();}}
 function selectBuilding(id){leaveWalkForNavigation();tour?.stop({restore:false,focus:false});state.building=id;state.room=null;update();if(id)focusBuilding(id);else home();}
 function update(){
+ document.querySelector('.sports-nav [aria-current]')?.removeAttribute('aria-current');
  for(const g of floorGroups)g.visible=state.floor==='all'?g.userData.floor!=='B1':g.userData.floor===state.floor;
  // In basement mode the surface disappears so the three confirmed basement plates can be viewed.
  scene.children.filter(o=>o===scene.userData.ground).forEach(o=>o.visible=state.floor!=='B1');
@@ -170,7 +174,7 @@ function frame(){
  for(const st of stairMarkers){const v=st.position.clone().project(camera);const enabled=$('#stairs').checked&&state.floor!=='all'&&state.floor===st.floor&&(!state.building||state.building===st.building);st.el.hidden=!enabled;st.el.style.left=`${(v.x*.5+.5)*width}px`;st.el.style.top=`${(-v.y*.5+.5)*height}px`;st.el.style.display=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1?'none':'';}
 }
 async function start(){
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.1')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.2')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,1000);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);

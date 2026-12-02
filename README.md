@@ -1,6 +1,6 @@
 # 復旦國小沉浸式校園導覽
 
-Three.js 校園導覽 0.9.1 公開測試版。
+Three.js 校園導覽 0.9.2 公開測試版。
 
 網站：https://fd159-hub.github.io/fudan-campus-tour/
 
