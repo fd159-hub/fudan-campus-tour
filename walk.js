@@ -5,7 +5,7 @@ import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView } from './corridor.js?v=0.9.14';
 import { officeObstacles, officeView } from './office.js?v=0.9.14';
 import { createAvatar } from './avatars.js?v=0.9.14';
-import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.6';
+import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.16';
 
 export function createGroundWalk({camera,controls,scene,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');

@@ -14,7 +14,7 @@ const swing = { x: -82.7, z: 40.8 };
 const domes = [[-64.8, -48.7, 1.03, 0x79aec7], [-61.3, -47.6, .74, 0x77a37e]];
 
 export const elephantArea = {
-  name: '大象溜滑梯', description: '位於操場西南彎道外側。彩繪大象兩側夾著北面的樓梯，南面是並排的雙道滑面。',
+  name: '象憶流轉童夢園', description: '位於操場西南彎道外側。彩繪大象兩側夾著北面的樓梯，南面是並排的雙道滑面。',
   x: slide.x, z: slide.z + 1, camera: [-77, 17, 43],
   walk: { x: -85.7, z: 43, yaw: .86, pitch: -.11 }, map: slideGround
 };

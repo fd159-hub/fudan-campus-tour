@@ -1,0 +1,210 @@
+[
+  {
+    "id": 1,
+    "name": "步步高升迎學門",
+    "description": "從校門出發，開始認識復旦校園。",
+    "video": "https://youtu.be/WEIJ_1nvE1Q",
+    "qr": "assets/landscapes/qr-1.png",
+    "walk": "gate"
+  },
+  {
+    "id": 2,
+    "name": "護幼成長博士亭",
+    "description": "在涼亭休憩，享受閱讀與交流的時光。",
+    "video": null,
+    "qr": null,
+    "walk": null
+  },
+  {
+    "id": 3,
+    "name": "陽光圓環展風采",
+    "description": "走進彩色放射鋪面與綠意環繞的校園圓環。",
+    "video": "https://youtu.be/qhfRn7Cw1gU",
+    "qr": "assets/landscapes/qr-3.png",
+    "walk": "roundabout"
+  },
+  {
+    "id": 4,
+    "name": "結實纍纍耕讀園",
+    "description": "觀察作物生長，體驗耕作與收穫。",
+    "video": "https://youtu.be/DAeg9417OEM",
+    "qr": "assets/landscapes/qr-4.png",
+    "walk": null
+  },
+  {
+    "id": 5,
+    "name": "疏影搖曳生態池",
+    "description": "觀察池畔生物，認識校園生態。",
+    "video": "https://youtu.be/v4f3PaQ5Tug",
+    "qr": "assets/landscapes/qr-5.png",
+    "walk": null
+  },
+  {
+    "id": 6,
+    "name": "十全十美彩學廊",
+    "description": "沿著繽紛中廊，探索學習與校園風景。",
+    "video": "https://youtu.be/19HJOxt8Zxs",
+    "qr": "assets/landscapes/qr-6.png",
+    "walk": "corridor"
+  },
+  {
+    "id": 7,
+    "name": "隅閱書閣滿書香",
+    "description": "在校園閱讀角落，享受翻閱書本的樂趣。",
+    "video": null,
+    "qr": null,
+    "walk": null
+  },
+  {
+    "id": 8,
+    "name": "活力綻放夢想地",
+    "description": "在運動場地活動身體，展現活力。",
+    "video": "https://youtu.be/bVhjZGh2iyU",
+    "qr": "assets/landscapes/qr-8.png",
+    "walk": null
+  },
+  {
+    "id": 9,
+    "name": "五色飛羽童樂區",
+    "description": "在充滿童趣的遊戲區探索與玩耍。",
+    "video": "https://youtu.be/-g_QtRWd3-U",
+    "qr": "assets/landscapes/qr-9.png",
+    "walk": null
+  },
+  {
+    "id": 10,
+    "name": "灌籃高手競技場",
+    "description": "在籃球場練習運球、投籃與團隊合作。",
+    "video": "https://youtu.be/x0uwcdwKpBc",
+    "qr": "assets/landscapes/qr-10.png",
+    "walk": "basketball"
+  },
+  {
+    "id": 11,
+    "name": "飛耀羚羊競速場",
+    "description": "沿著操場跑道奔跑，感受運動的樂趣。",
+    "video": "https://youtu.be/guTGhzjYPmo",
+    "qr": "assets/landscapes/qr-11.png",
+    "walk": "track"
+  },
+  {
+    "id": 12,
+    "name": "展翅翱翔攀爬園",
+    "description": "在攀爬設施挑戰身體協調與勇氣。",
+    "video": null,
+    "qr": null,
+    "walk": null
+  },
+  {
+    "id": 13,
+    "name": "象憶流轉童夢園",
+    "description": "大象溜滑梯承載校園回憶，陪伴孩子遊戲與成長。",
+    "video": "https://youtu.be/D9naYJl1TPw",
+    "qr": "assets/landscapes/qr-13.png",
+    "walk": "elephant"
+  },
+  {
+    "id": 14,
+    "name": "飲水思源感恩牆",
+    "description": "透過感恩牆，認識飲水思源的意義。",
+    "video": "https://youtu.be/MSANsfsMj3c",
+    "qr": "assets/landscapes/qr-14.png",
+    "walk": null
+  },
+  {
+    "id": 15,
+    "name": "夢想起飛鞦韆園",
+    "description": "在鞦韆上感受擺盪與童年遊戲的樂趣。",
+    "video": "https://youtu.be/Xyjgqj3JQeM",
+    "qr": "assets/landscapes/qr-15.png",
+    "walk": null
+  },
+  {
+    "id": 16,
+    "name": "創新探究STEAM趣",
+    "description": "從動手實作與探索中，體驗 STEAM 學習。",
+    "video": "https://youtu.be/yiYqENSnWuk",
+    "qr": "assets/landscapes/qr-16.png",
+    "walk": null
+  },
+  {
+    "id": 17,
+    "name": "舞文弄墨傳書藝",
+    "description": "接觸書寫與書藝，感受文字的美。",
+    "video": null,
+    "qr": null,
+    "walk": null
+  },
+  {
+    "id": 18,
+    "name": "數資中心無極限",
+    "description": "在數位學習空間探索資訊與科技。",
+    "video": "https://youtu.be/ePNOx8Jg2MM",
+    "qr": "assets/landscapes/qr-18.png",
+    "walk": null
+  },
+  {
+    "id": 19,
+    "name": "復旦榮光故事館",
+    "description": "認識復旦的校園故事與共同記憶。",
+    "video": null,
+    "qr": null,
+    "walk": null
+  },
+  {
+    "id": 20,
+    "name": "文悅慧聚博思館",
+    "description": "在閱讀與思考中，拓展知識與想像。",
+    "video": "https://youtu.be/ikoBE9PrgFk",
+    "qr": "assets/landscapes/qr-20.png",
+    "walk": null
+  },
+  {
+    "id": 21,
+    "name": "蒔光花園童樂趣",
+    "description": "觀察花園的色彩與生長變化。",
+    "video": "https://youtu.be/Pxkgezno6wk",
+    "qr": "assets/landscapes/qr-21.png",
+    "walk": null
+  },
+  {
+    "id": 22,
+    "name": "數閱飛升啟航梯",
+    "description": "走過結合數字與閱讀意象的階梯。",
+    "video": null,
+    "qr": null,
+    "walk": null
+  },
+  {
+    "id": 23,
+    "name": "遨遊書海知識牆",
+    "description": "從書本與知識意象開展閱讀旅程。",
+    "video": "https://youtu.be/H3yaIE9wmi8",
+    "qr": "assets/landscapes/qr-23.png",
+    "walk": null
+  },
+  {
+    "id": 24,
+    "name": "登峰造極榮耀臺",
+    "description": "在榮耀臺展現成果，分享學習的喜悅。",
+    "video": null,
+    "qr": null,
+    "walk": null
+  },
+  {
+    "id": 25,
+    "name": "素養實踐品格牆",
+    "description": "在日常校園生活中實踐品格與素養。",
+    "video": "https://youtu.be/73NEQAnTwIc",
+    "qr": "assets/landscapes/qr-25.png",
+    "walk": null
+  },
+  {
+    "id": 26,
+    "name": "童樂冰淇淋跑道",
+    "description": "在充滿童趣的跑道上享受活動時光。",
+    "video": null,
+    "qr": null,
+    "walk": null
+  }
+]
