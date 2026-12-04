@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabels } from './neighborhood.js?v=0.9.10';
-import { startCampusWeather } from './weather.js?v=0.9.13';
+import { startCampusWeather } from './weather.js?v=0.9.14';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createGuidedTour } from './tour.js?v=0.9.13';
-import { createGroundWalk } from './walk.js?v=0.9.13';
+import { createGuidedTour } from './tour.js?v=0.9.14';
+import { createGroundWalk } from './walk.js?v=0.9.14';
 import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.6';
 import { buildCampusPerimeter } from './perimeter.js';
-import { buildFirstFloorCorridor } from './corridor.js?v=0.9.13';
-import { buildOffice } from './office.js?v=0.9.13';
+import { buildFirstFloorCorridor } from './corridor.js?v=0.9.14';
+import { buildOffice, officeFootprint } from './office.js?v=0.9.14';
 import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.6';
 
 const $=s=>document.querySelector(s);
@@ -69,7 +69,7 @@ function createFloor(b,f){
   stairMarkers.push({building:b.id,floor:f,position:new THREE.Vector3(st.x,y+1,st.z),id:st.id});
  }
  for(const r of rooms){
-  const {x,z,width:w,depth:d}=config.roomGeometry[r.id];
+  const {x,z,width:w,depth:d}=r.code==='1103'?officeFootprint:config.roomGeometry[r.id];
   const mat=new THREE.MeshStandardMaterial({color:0xdde6d1,roughness:1,transparent:true,opacity:.85});
   const isOffice=r.code==='1103';
   const m=box(w,isOffice ? .035 : .45,d,x,y+(isOffice ? .158 : .4),z,mat,g);outline(m);m.userData={room:r.id,building:b.id};roomMeshes.push(m);pickable.push(m);
@@ -229,7 +229,7 @@ function frame(){
 }
 async function start(){
  const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.10').then(response=>response.ok?response.json():null).catch(()=>null);
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.13')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.14')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,4200);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);

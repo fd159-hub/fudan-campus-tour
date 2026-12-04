@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createCampusSky, lunarPosition } from './sky.js?v=0.9.12';
-import { createCloudLayer } from './clouds.js?v=0.9.13';
+import { createCloudLayer } from './clouds.js?v=0.9.14';
 
 const latitude = 24.955;
 const longitude = 121.208;

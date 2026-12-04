@@ -55,7 +55,8 @@ export function createCloudLayer(scene) {
   });
 
   function set(cloudCover, daylight, enabled) {
-    cover = enabled ? cloudCover : 0;
+    // Keep a few decorative clouds even when the weather service reports clear sky.
+    cover = enabled ? .22 + .78 * cloudCover : 0;
     tint.copy(night).lerp(daytime, daylight);
     for (const patch of patches) patch.material.color.copy(tint);
   }
@@ -66,8 +67,11 @@ export function createCloudLayer(scene) {
     const time = reducedMotion.matches ? 0 : now / 1000;
     patches.forEach((patch, index) => {
       const [startX, startZ] = layout[index];
-      const x = THREE.MathUtils.euclideanModulo(startX + time * 4 + 420, 840) - 420;
-      const z = THREE.MathUtils.euclideanModulo(startZ - time * 1.45 + 265, 530) - 265;
+      const nearCampus = index === 0;
+      const x = nearCampus ? -22 + 76 * Math.sin(time / 31 - 1.1)
+        : THREE.MathUtils.euclideanModulo(startX + time * 4 + 420, 840) - 420;
+      const z = nearCampus ? 10 + 46 * Math.cos(time / 31 - 1.1)
+        : THREE.MathUtils.euclideanModulo(startZ - time * 1.45 + 265, 530) - 265;
       const edge = Math.min(1 - smoothstep(Math.abs(x), 335, 420), 1 - smoothstep(Math.abs(z), 204, 265));
       const amount = smoothstep(cover, index / patches.length * .83, index / patches.length * .83 + .16);
       patch.visible = amount > 0 && edge > 0;

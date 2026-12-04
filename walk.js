@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { gateObstacles, gateView } from './architecture.js?v=0.9.6';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
-import { corridorObstacles, corridorView } from './corridor.js?v=0.9.13';
-import { officeObstacles, officeView } from './office.js?v=0.9.13';
+import { corridorObstacles, corridorView } from './corridor.js?v=0.9.14';
+import { officeObstacles, officeView } from './office.js?v=0.9.14';
+import { createAvatar } from './avatars.js?v=0.9.14';
 import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.6';
 
 export function createGroundWalk({camera,controls,scene,canvas,config,onStart,onExit}){
@@ -11,14 +12,14 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  const player=spawn.clone(),focus=new THREE.Vector3(),chase=new THREE.Vector3(),offset=new THREE.Vector3();
  const perspective=$('#walk-perspective'),characterField=$('#walk-character-field'),character=$('#walk-character');
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
- const material=new THREE.SpriteMaterial({transparent:true,alphaTest:.025,depthWrite:false,toneMapped:false});
- const avatar=new THREE.Sprite(material);
+ const avatar=new THREE.Group();
  avatar.name='walk-avatar';avatar.visible=false;scene.add(avatar);
- const avatarTextures=new Map(),loader=new THREE.TextureLoader();
+ const models=new Map();
+ let model;
  const firstBuilding=config.floorLayouts['B1:1F'].envelope,secondBuilding=config.floorLayouts['B2:1F'].envelope;
  const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,officeObstacles,sportsObstacles(secondBuilding));
  const keys=new Set(),held=new Map();let active=false,saved=null,yaw=0,pitch=-.04,look=null,last=0,blockedAt=-Infinity;
- let thirdPerson=false,stepPhase=0;
+ let thirdPerson=false,stepPhase=0,heading=0;
  const svgNS='http://www.w3.org/2000/svg';
  const sportsMap=Object.values(sportsAreas).map(area=>area.map);
  sportsMap.push(...basketballConnections(firstBuilding,secondBuilding));
@@ -33,24 +34,13 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  for(const b of config.buildings){const rect=document.createElementNS(svgNS,'rect');for(const [k,v] of Object.entries({x:b.x-b.width/2,y:b.z-b.depth/2,width:b.width,height:b.depth,fill:'#cbd7bd',stroke:'#708965','stroke-width':.6}))rect.setAttribute(k,v);$('#walk-map-buildings').append(rect);}
  function blocked(x,z){if(x<bounds.left+radius||x>bounds.right-radius||z<bounds.north+radius||z>bounds.south-radius)return true;return solids.some(p=>{const cx=Math.max(p.x-p.width/2,Math.min(x,p.x+p.width/2)),cz=Math.max(p.z-p.depth/2,Math.min(z,p.z+p.depth/2));return (x-cx)**2+(z-cz)**2<radius**2;});}
  function clear(){keys.clear();held.clear();look=null;document.querySelectorAll('.walk-direction').forEach(b=>b.classList.remove('pressed'));}
- function loadCharacter(){
+ function selectCharacter(){
   const name=character.value;
-  if(!avatarTextures.has(name)){
-   const url=new URL('./assets/fudan-'+name+'.webp',import.meta.url);
-   avatarTextures.set(name,loader.loadAsync(url.href).then(texture=>{
-    texture.colorSpace=THREE.SRGBColorSpace;
-    return texture;
-   }).catch(()=>{
-    avatarTextures.delete(name);
-    return null;
-   }));
-  }
-  avatarTextures.get(name).then(texture=>{
-   if(character.value!==name)return;
-   material.map=texture;material.needsUpdate=true;
-   if(texture)avatar.scale.set(1.48*texture.image.width/texture.image.height,1.48,1);
-   if(active)placeCamera();
-  });
+  if(!models.has(name))models.set(name,createAvatar(name==='girl'));
+  avatar.clear();
+  model=models.get(name);
+  avatar.add(model);
+  placeCamera();
  }
  function placeCamera(moving=false){
   avatar.visible=false;
@@ -76,22 +66,23 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   camera.position.y=Math.max(.75,camera.position.y);
   if(innerWidth<=620)focus.add(offset.set(-Math.cos(yaw)*.68,-.26,Math.sin(yaw)*.68));
   camera.lookAt(focus);
-  avatar.visible=Boolean(material.map);
+  avatar.visible=Boolean(model);
   const animate=moving&&!reducedMotion.matches;
-  avatar.position.set(player.x,.76+(animate?Math.abs(Math.sin(stepPhase))*.065:0),player.z);
-  material.rotation=animate?Math.sin(stepPhase)*.035:0;
+  avatar.position.set(player.x,.15+(animate?Math.abs(Math.sin(stepPhase))*.026:0),player.z);
+  avatar.rotation.y=heading;
+  model?.userData.pose(stepPhase,animate);
  }
  function setPerspective(enabled){
   thirdPerson=enabled;
   perspective.setAttribute('aria-pressed',String(enabled));
   perspective.textContent=enabled?'切回第一人稱':'切換第三人稱';
   characterField.hidden=!enabled;
-  if(enabled)loadCharacter();
-  placeCamera();
+  if(enabled)selectCharacter();
+  else placeCamera();
  }
  perspective.onclick=()=>setPerspective(!thirdPerson);
- character.onchange=loadCharacter;
- function reset(view={x:spawn.x,z:spawn.z,yaw:0}){player.set(view.x,spawn.y,view.z);yaw=view.yaw;pitch=view.pitch??-.04;placeCamera();clear();blockedAt=-Infinity;$('#walk-message').textContent='';}
+ character.onchange=selectCharacter;
+ function reset(view={x:spawn.x,z:spawn.z,yaw:0}){player.set(view.x,spawn.y,view.z);yaw=heading=view.yaw;pitch=view.pitch??-.04;placeCamera();clear();blockedAt=-Infinity;$('#walk-message').textContent='';}
  function lookAtSky(direction){
   if(!active){start.click();reset(sportsAreas.track.walk);}
   if(thirdPerson)setPerspective(false);
@@ -140,6 +131,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
    }
   }
   const traveled=Math.hypot(player.x-oldX,player.z-oldZ);
+  if(traveled>0)heading=Math.atan2(oldX-player.x,oldZ-player.z);
   stepPhase+=traveled*8;
   placeCamera(traveled>0);
   $('#walk-message').textContent=now-blockedAt<1200?'前方有設施、校舍或步道邊界。':'';

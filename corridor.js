@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { officeBounds } from './office.js?v=0.9.13';
+import { officeBounds } from './office.js?v=0.9.14';
 
 const hall = -12.321;
 const west = -43.222;
@@ -16,7 +16,6 @@ function region(x1, x2, z1, z2) {
 
 const rooms = [
   region(workEdge, hall - 4.12, 2.55, 10.327),
-  region(hall + 4.12, officeBounds.west, 2.55, 10.327),
   region(officeBounds.east, 26.45, 2.55, 10.327)
 ];
 const construction = region(west, workEdge, 0, front);
