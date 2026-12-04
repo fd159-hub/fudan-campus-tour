@@ -73,28 +73,102 @@ const placeKinds = {
   park: ['🌳', '公園'],
   community: ['親', '親子與活動場所'],
   parking: ['P', '停車場'],
-  medical: ['＋', '醫療院所']
+  medical: ['＋', '醫療院所'],
+  school: ['校', '學校與幼兒園'],
+  bus: ['🚌', '公車站'],
+  bicycle: ['🚲', '公共自行車'],
+  market: ['市', '公共市場'],
+  landmark: ['廟', '宗教地標']
 };
+
+// Clip in homogeneous coordinates before dividing by W. This also works
+// when a road crosses the screen or lies partly behind the camera.
+function visibleSegment(a, b, width, height) {
+  let from = 0, to = 1;
+  const planes = [
+    [.92 * a.w + a.x, .92 * b.w + b.x], [.92 * a.w - a.x, .92 * b.w - b.x],
+    [.89 * a.w + a.y, .89 * b.w + b.y], [.89 * a.w - a.y, .89 * b.w - b.y],
+    [a.w + a.z, b.w + b.z], [a.w - a.z, b.w - b.z]
+  ];
+  for (const [left, right] of planes) {
+    if (left < 0 && right < 0) return null;
+    if (left < 0) from = Math.max(from, left / (left - right));
+    if (right < 0) to = Math.min(to, left / (left - right));
+    if (from >= to) return null;
+  }
+  const point = t => {
+    const w = THREE.MathUtils.lerp(a.w, b.w, t);
+    return [
+      (THREE.MathUtils.lerp(a.x, b.x, t) / w * .5 + .5) * width,
+      (-THREE.MathUtils.lerp(a.y, b.y, t) / w * .5 + .5) * height
+    ];
+  };
+  return [point(from), point(to)];
+}
+
+const overlaps = (a, b) => Math.abs(a.x - b.x) < a.halfWidth + b.halfWidth
+  && Math.abs(a.y - b.y) < a.halfHeight + b.halfHeight;
 
 export function createNeighborhoodRoadLabels(roads) {
   const layer = document.querySelector('#neighborhood-roads');
-  const temp = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+  const a = new THREE.Vector4(), b = new THREE.Vector4();
+  let lastView = '';
   const entries = roads.map(road => {
     const label = document.createElement('span');
     label.className = 'road-name';
     label.textContent = road.name;
+    label.hidden = true;
     layer.append(label);
     return { road, label };
   });
-  return (camera, width, height, visible) => {
+  return (camera, width, height, visible, closeView, markers = []) => {
     layer.hidden = !visible;
-    if (!visible) return;
+    if (!visible) {
+      lastView = '';
+      return;
+    }
+    matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const view = matrix.elements.map(value => value.toFixed(5)).join(',') + ':' + width + ':' + height
+      + ':' + markers.map(mark => Math.round(mark.x) + ',' + Math.round(mark.y)).join(';');
+    if (view === lastView) return;
+    lastView = view;
+    const occupied = [...markers];
+    const compact = width < 580;
+    const limit = compact ? 11 : 16;
+    let shown = 0;
     for (const { road, label } of entries) {
-      temp.set(road.position[0], 1, road.position[1]).project(camera);
-      label.hidden = temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .91 || Math.abs(temp.y) > .93;
+      let best = null, score = Infinity;
+      let visibleLength = 0;
+      if ((closeView || road.major) && shown < limit) {
+        const halfWidth = (road.name.length * (compact ? 9 : 11) + 12) / 2;
+        for (const path of road.paths) {
+          for (let i = 1; i < path.length; i++) {
+            const [x1, z1] = path[i - 1], [x2, z2] = path[i];
+            a.set(x1, 1, z1, 1).applyMatrix4(matrix);
+            b.set(x2, 1, z2, 1).applyMatrix4(matrix);
+            const segment = visibleSegment(a, b, width, height);
+            if (!segment) continue;
+            const [[sx, sy], [ex, ey]] = segment;
+            const length = Math.hypot(ex - sx, ey - sy);
+            visibleLength += length;
+            if (length < 4) continue;
+            for (const t of [.25, .5, .75]) {
+              const point = { x: THREE.MathUtils.lerp(sx, ex, t), y: THREE.MathUtils.lerp(sy, ey, t),
+                halfWidth, halfHeight: 11 };
+              if (point.x < halfWidth || point.x > width - halfWidth || occupied.some(box => overlaps(point, box))) continue;
+              const candidate = Math.hypot(point.x - width / 2, point.y - height / 2) - Math.min(length, 180) * .12;
+              if (candidate < score) { best = point; score = candidate; }
+            }
+          }
+        }
+      }
+      label.hidden = !best || visibleLength < (road.major ? 22 : 36);
       if (!label.hidden) {
-        label.style.left = (temp.x * .5 + .5) * width + 'px';
-        label.style.top = (-temp.y * .5 + .5) * height + 'px';
+        label.style.left = best.x + 'px';
+        label.style.top = best.y + 'px';
+        occupied.push(best);
+        shown++;
       }
     }
   };
@@ -137,14 +211,14 @@ export function createNeighborhoodPlaces(places) {
     const { place, button } = entry;
     button.setAttribute('aria-pressed', 'true');
     detail.querySelector('#place-name').textContent = place.name;
-    detail.querySelector('#place-distance').textContent =
-      placeKinds[place.category][1] + ' · 距校界直線約 ' + place.distance + ' 公尺';
+    detail.querySelector('#place-distance').textContent = place.distance === 0 ? '校園導覽起點'
+      : placeKinds[place.category][1] + ' · 距校界直線約 ' + place.distance + ' 公尺';
     const address = detail.querySelector('#place-address');
     address.textContent = place.address || '';
     address.hidden = !place.address;
     const source = detail.querySelector('#place-source');
     source.href = place.source || place.osm;
-    source.textContent = place.source ? '查閱市府資訊' : 'OpenStreetMap 圖資';
+    source.textContent = place.source ? '查閱官方資訊' : 'OpenStreetMap 圖資';
     detail.hidden = false;
     closeButton.focus({ preventScroll: true });
   }
@@ -157,6 +231,12 @@ export function createNeighborhoodPlaces(places) {
     button.setAttribute('aria-label', place.name + '，' + placeKinds[place.category][1]);
     button.setAttribute('aria-pressed', 'false');
     button.append(symbol(place));
+    if (place.distance === 0) {
+      button.classList.add('campus-place');
+      const label = document.createElement('span');
+      label.textContent = place.name;
+      button.append(label);
+    }
     layer.append(button);
 
     const item = document.createElement('li');
@@ -177,6 +257,9 @@ export function createNeighborhoodPlaces(places) {
     };
     return entry;
   });
+  const markerPriority = { school: 0, community: 1, park: 1, market: 2, landmark: 2,
+    medical: 3, shop: 4, parking: 5, bicycle: 6, bus: 7 };
+  const markerOrder = [...entries].sort((a, b) => markerPriority[a.place.category] - markerPriority[b.place.category]);
 
   const matches = place => filter === 'all' || filter === place.category;
   function setFilter(category) {
@@ -191,7 +274,7 @@ export function createNeighborhoodPlaces(places) {
       if (shown) count++;
     }
     if (active && !matches(active.place)) close();
-    total.textContent = '顯示 ' + count + ' 處地標';
+    total.textContent = '符合 ' + count + ' 處地標';
   }
   for (const category of ['all', ...new Set(places.map(place => place.category))]) {
     const button = document.createElement('button');
@@ -216,17 +299,25 @@ export function createNeighborhoodPlaces(places) {
       layer.hidden = list.hidden = !visible;
       if (!visible) {
         if (active) close();
-        return;
+        return [];
       }
-      for (const { place, button } of entries) {
+      const occupied = [];
+      const ordered = active ? [active, ...markerOrder.filter(item => item !== active)] : markerOrder;
+      for (const { place, button } of ordered) {
         temp.set(place.position[0], 7, place.position[1]).project(camera);
-        const clipped = !matches(place) || temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .98 || Math.abs(temp.y) > .98;
+        const radius = width < 580 ? 15 : 18;
+        const box = { x: (temp.x * .5 + .5) * width, y: (-temp.y * .5 + .5) * height,
+          halfWidth: place.distance === 0 ? 49 : radius, halfHeight: radius };
+        const clipped = !matches(place) || temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .98
+          || Math.abs(temp.y) > .98 || occupied.some(other => overlaps(box, other));
         button.hidden = clipped;
         if (!clipped) {
-          button.style.left = (temp.x * .5 + .5) * width + 'px';
-          button.style.top = (-temp.y * .5 + .5) * height + 'px';
+          button.style.left = box.x + 'px';
+          button.style.top = box.y + 'px';
+          occupied.push(box);
         }
       }
+      return occupied;
     }
   };
 }
