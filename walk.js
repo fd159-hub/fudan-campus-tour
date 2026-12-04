@@ -6,7 +6,7 @@ import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js
 
 export function createGroundWalk({camera,controls,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');
- const bounds=walkBounds,spawn=new THREE.Vector3(-7,1.65,34),radius=.42;
+ const bounds=walkBounds,spawn=new THREE.Vector3(-7,1.65,34),radius=.42,maxPitch=Math.PI/2-.012;
  const firstBuilding=config.floorLayouts['B1:1F'].envelope,secondBuilding=config.floorLayouts['B2:1F'].envelope;
  const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,sportsObstacles(secondBuilding));
  const keys=new Set(),held=new Map();let active=false,saved=null,yaw=0,pitch=-.04,look=null,last=0,blockedAt=-Infinity;
@@ -25,6 +25,12 @@ export function createGroundWalk({camera,controls,canvas,config,onStart,onExit})
  function blocked(x,z){if(x<bounds.left+radius||x>bounds.right-radius||z<bounds.north+radius||z>bounds.south-radius)return true;return solids.some(p=>{const cx=Math.max(p.x-p.width/2,Math.min(x,p.x+p.width/2)),cz=Math.max(p.z-p.depth/2,Math.min(z,p.z+p.depth/2));return (x-cx)**2+(z-cz)**2<radius**2;});}
  function clear(){keys.clear();held.clear();look=null;document.querySelectorAll('.walk-direction').forEach(b=>b.classList.remove('pressed'));}
  function reset(view={x:spawn.x,z:spawn.z,yaw:0}){camera.position.set(view.x,spawn.y,view.z);yaw=view.yaw;pitch=view.pitch??-.04;camera.rotation.set(pitch,yaw,0,'YXZ');clear();blockedAt=-Infinity;$('#walk-message').textContent='';}
+ function lookAtSky(direction){
+  if(!active){start.click();reset(sportsAreas.track.walk);}
+  yaw=Math.atan2(-direction.x,-direction.z);
+  pitch=Math.min(maxPitch,Math.asin(direction.y));
+  camera.rotation.set(pitch,yaw,0,'YXZ');
+ }
  function stop({restore=true,focus=true}={}){
   if(!active)return;active=false;clear();panel.hidden=true;document.body.classList.remove('walking');start.setAttribute('aria-expanded','false');
   controls.enabled=saved.enabled;camera.fov=saved.fov;camera.updateProjectionMatrix();
@@ -43,7 +49,7 @@ export function createGroundWalk({camera,controls,canvas,config,onStart,onExit})
  window.addEventListener('keydown',e=>{if(!active||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape'){e.preventDefault();stop();return;}const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key)){e.preventDefault();keys.add(key);}});
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
  canvas.addEventListener('pointerdown',e=>{if(!active||look||e.button!==0)return;e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
- canvas.addEventListener('pointermove',e=>{if(!active||look?.id!==e.pointerId)return;yaw-=(e.clientX-look.x)*.005;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-look.y)*.004,-.85,.85);look.x=e.clientX;look.y=e.clientY;camera.rotation.set(pitch,yaw,0,'YXZ');});
+ canvas.addEventListener('pointermove',e=>{if(!active||look?.id!==e.pointerId)return;yaw-=(e.clientX-look.x)*.005;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-look.y)*.004,-.85,maxPitch);look.x=e.clientX;look.y=e.clientY;camera.rotation.set(pitch,yaw,0,'YXZ');});
  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(look?.id===e.pointerId)look=null;});
  document.querySelectorAll('.walk-direction').forEach(button=>{
   button.addEventListener('pointerdown',e=>{if(!active)return;e.preventDefault();button.setPointerCapture(e.pointerId);held.set(e.pointerId,button.dataset.direction);button.classList.add('pressed');});
@@ -65,5 +71,5 @@ export function createGroundWalk({camera,controls,canvas,config,onStart,onExit})
   $('#walk-map-position').setAttribute('cx',camera.position.x);$('#walk-map-position').setAttribute('cy',camera.position.z);
   $('#walk-map-heading').setAttribute('x1',camera.position.x);$('#walk-map-heading').setAttribute('y1',camera.position.z);$('#walk-map-heading').setAttribute('x2',camera.position.x-Math.sin(yaw)*9);$('#walk-map-heading').setAttribute('y2',camera.position.z-Math.cos(yaw)*9);
  }
- return {stop,update,blocked,get active(){return active;},get position(){return camera.position.clone();}};
+ return {stop,update,blocked,lookAtSky,get active(){return active;},get position(){return camera.position.clone();}};
 }

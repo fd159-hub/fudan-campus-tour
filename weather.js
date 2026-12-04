@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createCampusSky, lunarPosition } from './sky.js?v=0.9.11';
 
 const latitude = 24.955;
 const longitude = 121.208;
@@ -52,13 +53,21 @@ function isWeather(value) {
     && Number.isFinite(value.cloud_cover) && typeof value.time === 'string';
 }
 
-export function startCampusWeather(scene, hemisphere, sun) {
+export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
   const card = document.querySelector('#campus-weather');
   const clock = card.querySelector('#weather-time');
   const text = card.querySelector('#weather-condition');
   const source = card.querySelector('#weather-source');
   const toggle = document.querySelector('#weather-toggle');
   const effect = document.querySelector('#weather-effect');
+  const sky = createCampusSky(scene);
+  const skyButtons = card.querySelectorAll('[data-sky-body]');
+  for (const button of skyButtons) {
+    button.addEventListener('click', () => {
+      const target = sky.target(button.dataset.skyBody);
+      if (target.visible) lookAtSky(target.direction);
+    });
+  }
   const defaultLight = {
     sky: scene.background.clone(), sunColor: sun.color.clone(), sunPosition: sun.position.clone(),
     sun: sun.intensity, hemisphere: hemisphere.intensity
@@ -79,6 +88,7 @@ export function startCampusWeather(scene, hemisphere, sun) {
     const enabled = toggle.checked;
     card.hidden = !enabled;
     if (!enabled) {
+      sky.hide();
       scene.background.copy(defaultLight.sky);
       sun.position.copy(defaultLight.sunPosition);
       sun.color.copy(defaultLight.sunColor);
@@ -94,8 +104,15 @@ export function startCampusWeather(scene, hemisphere, sun) {
     const daylight = THREE.MathUtils.smoothstep(direction.y, -.12, .20);
     const cloud = current ? THREE.MathUtils.clamp(current.cloud_cover / 100, 0, 1) : 0;
     const [condition, kind] = current ? conditions(current.weather_code) : ['天氣資料暫無', 'clear'];
-    const sky = daySky.clone().lerp(greySky, cloud);
-    scene.background.copy(nightSky).lerp(sky, daylight);
+    const skyColor = daySky.clone().lerp(greySky, cloud);
+    scene.background.copy(nightSky).lerp(skyColor, daylight);
+    sky.set(direction, lunarPosition(now, latitude, longitude, direction), cloud, kind, daylight);
+    for (const button of skyButtons) {
+      const target = sky.target(button.dataset.skyBody);
+      button.disabled = !target.visible;
+      button.title = target.direction.y <= 0 ? '目前位於地平線下'
+        : target.visible ? '切換至地面視角，抬頭觀看' : '目前受雲層、能見度或月相影響';
+    }
     hemisphere.intensity = .82 + daylight * (1.86 - .22 * cloud);
     sun.intensity = 2.9 * daylight * (1 - .73 * cloud);
     sun.color.set(direction.y > .28 ? 0xfff9e7 : 0xffd0a2);
@@ -141,4 +158,5 @@ export function startCampusWeather(scene, hemisphere, sun) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
   setInterval(update, 60_000);
   update();
+  return sky;
 }

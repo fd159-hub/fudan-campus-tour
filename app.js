@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabels } from './neighborhood.js?v=0.9.10';
-import { startCampusWeather } from './weather.js?v=0.9.10';
+import { startCampusWeather } from './weather.js?v=0.9.11';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { createGuidedTour } from './tour.js?v=0.9.6';
-import { createGroundWalk } from './walk.js?v=0.9.6';
+import { createGroundWalk } from './walk.js?v=0.9.11';
 import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.6';
 import { buildCampusPerimeter } from './perimeter.js';
 import { buildFirstFloorCorridor } from './corridor.js';
@@ -17,6 +17,7 @@ const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
 let transition=null,dragStart=null;
 let tour=null,tourReturn=null;
 let walk=null,walkReturn=null;
+let campusSky;
 let exterior, perimeter, sports, neighborhood, neighborhoodData;
 let neighborhoodOverview=false, neighborhoodPlaces, neighborhoodRoadLabels;
 const sportsLabels=[];
@@ -195,6 +196,7 @@ function frame(){
  if(walk?.active)walk.update(performance.now());else controls.update();
  const near=walk?.active ? .1 : Math.max(.1,camera.position.distanceTo(controls.target)/100);
  if(Math.abs(camera.near-near)>.04){camera.near=near;camera.updateProjectionMatrix();}
+ campusSky.update(camera);
  renderer.render(scene,camera);
  const width=$('#scene').clientWidth,height=$('#scene').clientHeight;
  const showNeighborhood=neighborhoodOverview&&neighborhood?.visible&&!walk?.active;
@@ -212,7 +214,7 @@ function frame(){
 }
 async function start(){
  const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.10').then(response=>response.ok?response.json():null).catch(()=>null);
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.10')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.11')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,4200);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);
@@ -230,7 +232,7 @@ async function start(){
  }else{
   const status=$('#neighborhood-status');status.textContent='校外圖資暫時無法載入。';status.hidden=false;
  }
- startCampusWeather(scene,hemisphere,sun);
+ campusSky=startCampusWeather(scene,hemisphere,sun,walk.lookAtSky);
  update();$('#loading').hidden=true;frame();
  const area=new URLSearchParams(location.search).get('area');
  if(area==='places'||area==='neighborhood')openNeighborhood();
