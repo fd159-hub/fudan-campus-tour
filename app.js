@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabels } from './neighborhood.js?v=0.9.10';
-import { startCampusWeather } from './weather.js?v=0.9.11';
+import { startCampusWeather } from './weather.js?v=0.9.12';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { createGuidedTour } from './tour.js?v=0.9.6';
 import { createGroundWalk } from './walk.js?v=0.9.11-1';
@@ -214,7 +214,7 @@ function frame(){
 }
 async function start(){
  const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.10').then(response=>response.ok?response.json():null).catch(()=>null);
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.11')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.12')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,4200);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);

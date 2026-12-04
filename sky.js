@@ -97,6 +97,8 @@ export function createCampusSky(scene) {
   const toSun = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
+  const horizonRight = new THREE.Vector3();
+  const horizonUp = new THREE.Vector3();
   paintSun(sun.context);
   sun.texture.needsUpdate = true;
   let moonAppearance;
@@ -113,14 +115,13 @@ export function createCampusSky(scene) {
     sun.sprite.material.color.set(sunDirection.y < .13 ? 0xffc486 : 0xffffff);
     setBody(moon, lunar.direction, transmission * (1 - .30 * daylight)
       * THREE.MathUtils.smoothstep(lunar.fraction, .01, .10));
-    if (moon.sprite.visible) {
-      const appearance = [Math.round(lunar.fraction * 200), Math.round(daylight * 20)].join(':');
-      if (appearance !== moonAppearance) {
-        paintMoon(moon.context, lunar.fraction, daylight);
-        moon.texture.needsUpdate = true;
-        moonAppearance = appearance;
-      }
+    const appearance = [Math.round(lunar.fraction * 200), Math.round(daylight * 20)].join(':');
+    if (appearance !== moonAppearance) {
+      paintMoon(moon.context, lunar.fraction, daylight);
+      moon.texture.needsUpdate = true;
+      moonAppearance = appearance;
     }
+    toSun.copy(sun.direction).addScaledVector(moon.direction, -sun.direction.dot(moon.direction));
   }
 
   function update(camera) {
@@ -129,16 +130,32 @@ export function createCampusSky(scene) {
     }
     if (moon.sprite.visible) {
       // Rotate the illuminated limb toward the Sun in the camera's image plane.
-      toSun.copy(sun.direction).addScaledVector(moon.direction, -sun.direction.dot(moon.direction));
       right.set(1, 0, 0).applyQuaternion(camera.quaternion);
       up.set(0, 1, 0).applyQuaternion(camera.quaternion);
       moon.sprite.material.rotation = Math.atan2(toSun.dot(up), toSun.dot(right));
     }
   }
 
+  function drawPreview(name, canvas) {
+    const context = canvas.getContext('2d');
+    const size = canvas.width;
+    context.clearRect(0, 0, size, size);
+    if (name === 'sun') {
+      context.drawImage(sun.texture.image, 40, 40, 112, 112, 0, 0, size, size);
+      return;
+    }
+    const direction = moon.direction;
+    horizonRight.set(-direction.z, 0, direction.x).normalize();
+    horizonUp.crossVectors(horizonRight, direction);
+    context.save();
+    context.translate(size / 2, size / 2);
+    context.rotate(-Math.atan2(toSun.dot(horizonUp), toSun.dot(horizonRight)));
+    context.drawImage(moon.texture.image, -size / 2, -size / 2, size, size);
+    context.restore();
+  }
+
   return {
-    set, update,
-    hide() { sun.sprite.visible = moon.sprite.visible = false; },
+    set, update, drawPreview,
     target(name) {
       const body = name === 'sun' ? sun : moon;
       return { direction: body.direction, visible: body.sprite.visible };

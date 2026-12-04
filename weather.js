@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCampusSky, lunarPosition } from './sky.js?v=0.9.11';
+import { createCampusSky, lunarPosition } from './sky.js?v=0.9.12';
 
 const latitude = 24.955;
 const longitude = 121.208;
@@ -16,6 +16,7 @@ forecastUrl.search = new URLSearchParams({
 const nightSky = new THREE.Color(0x25384d);
 const daySky = new THREE.Color(0xdce8f3);
 const greySky = new THREE.Color(0xc8d0d3);
+const bearings = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 
 // NOAA fractional-year approximation, evaluated with UTC to avoid using the visitor's time zone.
 export function solarDirection(date) {
@@ -83,12 +84,41 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
     }
   } catch {}
 
+  function updateSkyCard(todayMoon) {
+    for (const button of skyButtons) {
+      const name = button.dataset.skyBody;
+      const { direction, visible } = sky.target(name);
+      const altitude = Math.max(1, Math.round(THREE.MathUtils.radToDeg(Math.asin(direction.y))));
+      const bearing = bearings[(Math.round(Math.atan2(direction.x, -direction.z) / (Math.PI / 4)) + 8) % 8];
+      const position = direction.y <= 0 ? '地平線下'
+        : name === 'moon' && todayMoon.fraction < .025 ? '接近新月'
+        : visible ? `${bearing} ${altitude}°` : '能見度低';
+      button.querySelector('.sky-position').textContent = position;
+      button.disabled = !visible;
+      button.title = visible ? '從地面視角觀看' : position;
+      sky.drawPreview(name, button.querySelector('canvas'));
+    }
+  }
+
   function render() {
     const now = new Date();
     const enabled = toggle.checked;
-    card.hidden = !enabled;
+    const current = saved && now.getTime() - saved.received < 2 * refreshMs ? saved.weather : null;
+    const direction = solarDirection(now);
+    const daylight = THREE.MathUtils.smoothstep(direction.y, -.12, .20);
+    const cloud = current ? THREE.MathUtils.clamp(current.cloud_cover / 100, 0, 1) : 0;
+    const [condition, kind] = current ? conditions(current.weather_code) : ['天氣資料暫無', 'clear'];
+    const lunar = lunarPosition(now, latitude, longitude, direction);
+    sky.set(direction, lunar, cloud, kind, daylight);
+    updateSkyCard(lunar);
+    card.hidden = false;
+    card.dataset.period = daylight < .15 ? 'night' : 'day';
+    clock.textContent = '平鎮 ' + timeFormat.format(now);
+    text.textContent = current ? condition + ' ' + Math.round(current.temperature_2m) + '°C' : condition;
+    text.hidden = !enabled;
+    source.hidden = !enabled || !current;
+    if (current) source.title = '資料時間 ' + current.time.replace('T', ' ');
     if (!enabled) {
-      sky.hide();
       scene.background.copy(defaultLight.sky);
       sun.position.copy(defaultLight.sunPosition);
       sun.color.copy(defaultLight.sunColor);
@@ -99,20 +129,8 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
       return;
     }
 
-    const current = saved && now.getTime() - saved.received < 2 * refreshMs ? saved.weather : null;
-    const direction = solarDirection(now);
-    const daylight = THREE.MathUtils.smoothstep(direction.y, -.12, .20);
-    const cloud = current ? THREE.MathUtils.clamp(current.cloud_cover / 100, 0, 1) : 0;
-    const [condition, kind] = current ? conditions(current.weather_code) : ['天氣資料暫無', 'clear'];
     const skyColor = daySky.clone().lerp(greySky, cloud);
     scene.background.copy(nightSky).lerp(skyColor, daylight);
-    sky.set(direction, lunarPosition(now, latitude, longitude, direction), cloud, kind, daylight);
-    for (const button of skyButtons) {
-      const target = sky.target(button.dataset.skyBody);
-      button.disabled = !target.visible;
-      button.title = target.direction.y <= 0 ? '目前位於地平線下'
-        : target.visible ? '切換至地面視角，抬頭觀看' : '目前受雲層、能見度或月相影響';
-    }
     hemisphere.intensity = .82 + daylight * (1.86 - .22 * cloud);
     sun.intensity = 2.9 * daylight * (1 - .73 * cloud);
     sun.color.set(direction.y > .28 ? 0xfff9e7 : 0xffd0a2);
@@ -121,15 +139,10 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
     sun.position.copy(direction.normalize().multiplyScalar(145));
     sun.castShadow = daylight > .38;
     effect.dataset.effect = current ? kind : '';
-    card.dataset.period = daylight < .15 ? 'night' : 'day';
-    clock.textContent = '平鎮 ' + timeFormat.format(now);
-    text.textContent = current ? condition + ' ' + Math.round(current.temperature_2m) + '°C' : condition;
-    source.hidden = !current;
-    if (current) source.title = '資料時間 ' + current.time.replace('T', ' ');
   }
 
   async function refresh() {
-    if (inFlight || !toggle.checked || document.hidden || Date.now() < nextRequestAt) return;
+    if (inFlight || document.hidden || Date.now() < nextRequestAt) return;
     inFlight = true;
     nextRequestAt = Date.now() + refreshMs;
     const controller = new AbortController();
