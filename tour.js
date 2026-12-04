@@ -1,7 +1,7 @@
 // Constructed visitor-facing content only; no original documents or source drawings.
 export const tourStops=[
  {title:'先認識整座校園',location:'全校總覽',room:null,text:'從鳥瞰視角認識第一至第四棟、活動中心與操場。你可以隨時旋轉、縮放，再按下一站繼續。'},
- {title:'行政處室',location:'第一棟 · 1F · 1103',room:'room-1103',text:'這一站來到教務處。第一棟一樓也有學務處、總務處、健康中心與事務中心，可搭配右側清單找到各處室。'},
+ {title:'行政處室',location:'第一棟 · 1F · 1103',room:'room-1103',text:'這一站來到教務處。從上方可看到辦公桌、櫃體與事務設備。可在地面漫遊點選「到教務處」，從走廊入口進入。'},
  {title:'低年級教室',location:'第三棟 · 2F · 3202',room:'room-3202',text:'一年一班位於第三棟二樓，同層也有其他一年級與二年級班級。樓層已切換，可旋轉模型查看教室的相對位置。'},
  {title:'創客教室',location:'第三棟 · 4F · 3403',room:'room-3403',text:'創客教室位於第三棟四樓。這一層也有自然與英語教室，完整名稱可在場域清單查看。'},
  {title:'圖書館與桌球教室',location:'活動中心 · 1F · 5102',room:'room-5102',text:'圖書館與桌球教室同在活動中心一樓，兩個空間相連。點選右側清單，也能切換查看桌球教室。'},

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCampusSky, lunarPosition } from './sky.js?v=0.9.12';
+import { createCloudLayer } from './clouds.js?v=0.9.13';
 
 const latitude = 24.955;
 const longitude = 121.208;
@@ -62,6 +63,7 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
   const toggle = document.querySelector('#weather-toggle');
   const effect = document.querySelector('#weather-effect');
   const sky = createCampusSky(scene);
+  const clouds = createCloudLayer(scene);
   const skyButtons = card.querySelectorAll('[data-sky-body]');
   for (const button of skyButtons) {
     button.addEventListener('click', () => {
@@ -107,6 +109,7 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
     const direction = solarDirection(now);
     const daylight = THREE.MathUtils.smoothstep(direction.y, -.12, .20);
     const cloud = current ? THREE.MathUtils.clamp(current.cloud_cover / 100, 0, 1) : 0;
+    clouds.set(cloud, daylight, enabled);
     const [condition, kind] = current ? conditions(current.weather_code) : ['天氣資料暫無', 'clear'];
     const lunar = lunarPosition(now, latitude, longitude, direction);
     sky.set(direction, lunar, cloud, kind, daylight);
@@ -171,5 +174,10 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
   setInterval(update, 60_000);
   update();
-  return sky;
+  return {
+    update(camera, aerial, now) {
+      sky.update(camera);
+      clouds.update(aerial, now);
+    }
+  };
 }

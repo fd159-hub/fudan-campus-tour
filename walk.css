@@ -4,4 +4,9 @@
 .walk-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.walk-actions button{white-space:nowrap}
 .walk-message:empty{display:none}
 @media(max-width:370px){.walk-toolbar{width:calc(100% - 160px)}.walk-pad{gap:3px}.walk-actions button{padding-inline:3px}}
-#walk-exit{grid-column:1/-1}
+.walk-view-controls{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:8px}
+.walk-view-controls button,.walk-view-controls select{min-height:30px;padding:3px 7px;font:inherit;font-size:11px}
+.walk-view-controls button[aria-pressed=true]{background:#dcead4;border-color:#a9c29c}
+#walk-character-field{font-size:11px}
+#walk-character{max-width:100%;color:var(--ink);background:var(--surface);border:1px solid #b8c9ab;border-radius:5px}
+@media(max-width:620px){.walk-view-controls{gap:3px}.walk-view-controls button,.walk-view-controls select{min-height:30px;font-size:10px}.walk-view-controls button{max-width:100%}}

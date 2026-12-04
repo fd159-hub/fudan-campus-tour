@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabels } from './neighborhood.js?v=0.9.10';
-import { startCampusWeather } from './weather.js?v=0.9.12';
+import { startCampusWeather } from './weather.js?v=0.9.13';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createGuidedTour } from './tour.js?v=0.9.6';
-import { createGroundWalk } from './walk.js?v=0.9.11-1';
+import { createGuidedTour } from './tour.js?v=0.9.13';
+import { createGroundWalk } from './walk.js?v=0.9.13';
 import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.6';
 import { buildCampusPerimeter } from './perimeter.js';
-import { buildFirstFloorCorridor } from './corridor.js';
+import { buildFirstFloorCorridor } from './corridor.js?v=0.9.13';
+import { buildOffice } from './office.js?v=0.9.13';
 import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.6';
 
 const $=s=>document.querySelector(s);
@@ -18,7 +19,7 @@ let transition=null,dragStart=null;
 let tour=null,tourReturn=null;
 let walk=null,walkReturn=null;
 let campusSky;
-let exterior, perimeter, sports, neighborhood, neighborhoodData;
+let exterior, perimeter, sports, neighborhood, neighborhoodData, officeFacade;
 let neighborhoodOverview=false, neighborhoodPlaces, neighborhoodRoadLabels;
 const sportsLabels=[];
 const white=new THREE.MeshStandardMaterial({color:0xe6e4da,roughness:.9});
@@ -30,6 +31,14 @@ function floorY(f){return f==='B1'?-config.basementHeight:(Number(f[0])-1)*confi
 function animateTo(position,target){if(matchMedia('(prefers-reduced-motion: reduce)').matches){transition=null;camera.position.copy(position);controls.target.copy(target);controls.update();return;}transition={from:camera.position.clone(),to:position.clone(),old:controls.target.clone(),target:target.clone(),start:performance.now()};}
 function home(top=false){neighborhoodOverview=false;const center=new THREE.Vector3(-16,0,8);animateTo(new THREE.Vector3(top?-16:-150,top?230:170,top?8.1:220),center);$('#view-name').textContent=top?'全校俯視':'全校鳥瞰';}
 function focusBuilding(id){const b=config.buildings.find(b=>b.id===id);const y=state.floor==='B1'?-1:6;animateTo(new THREE.Vector3(b.x-40,60,b.z+60),new THREE.Vector3(b.x,y,b.z));}
+function focusRoom(room, offset){
+ const mesh=roomMeshes.find(m=>m.userData.room===room.id);
+ if(!mesh)return;
+ Object.assign(state,{building:room.buildingId,floor:room.floor,room:room.id});update();
+ const p=mesh.getWorldPosition(new THREE.Vector3());
+ if(room.code==='1103'){offset=[-9,13,16];p.y=1;}
+ animateTo(p.clone().add(new THREE.Vector3(...offset)),p);
+}
 function roomNote(r){if(r.code==='2401')return '舞蹈與辦公室共用一室';if(r.code==='4101')return '一室分成兩空間；隔牆位置為示意';if(['5101','5102'].includes(r.code))return '1F，與'+(r.code==='5101'?'圖書館':'桌球教室')+'相連';if(r.code==='5202')return '2F～4F挑高；範圍與高度為示意';return '';}
 function createFloor(b,f){
  const y=floorY(f),g=new THREE.Group();scene.add(g);g.userData={building:b.id,floor:f};floorGroups.push(g);
@@ -62,7 +71,9 @@ function createFloor(b,f){
  for(const r of rooms){
   const {x,z,width:w,depth:d}=config.roomGeometry[r.id];
   const mat=new THREE.MeshStandardMaterial({color:0xdde6d1,roughness:1,transparent:true,opacity:.85});
-  const m=box(w,.45,d,x,y+.4,z,mat,g);outline(m);m.userData={room:r.id,building:b.id};roomMeshes.push(m);pickable.push(m);
+  const isOffice=r.code==='1103';
+  const m=box(w,isOffice ? .035 : .45,d,x,y+(isOffice ? .158 : .4),z,mat,g);outline(m);m.userData={room:r.id,building:b.id};roomMeshes.push(m);pickable.push(m);
+  if(isOffice)officeFacade=buildOffice(g);
   if(r.code==='4101'){
    // Partition exists, but the midpoint location below is only illustrative.
    box(w,.65,.13,x,y+.8,z,new THREE.MeshStandardMaterial({color:0xbba577}),g);
@@ -140,6 +151,7 @@ function update(){
  scene.children.filter(o=>o===scene.userData.ground).forEach(o=>o.visible=state.floor!=='B1');
  exterior.group.visible=exterior.plaza.visible=state.floor==='all'||state.floor==='1F';
  perimeter.visible=sports.visible=state.floor==='all'||state.floor==='1F';
+ officeFacade.visible=state.room!=='room-1103';
  for(const m of roomMeshes){const selected=state.room===m.userData.room;m.material.color.set(selected?0xd8b963:state.building&&m.userData.building!==state.building?0xe9eadd:0xdde6d1);}
  document.querySelectorAll('.building-button').forEach(el=>{const active=el.dataset.id===(state.building||'all');el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});
  document.querySelectorAll('.floor-button').forEach(el=>{const active=el.dataset.floor===state.floor;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});
@@ -148,6 +160,11 @@ function update(){
  $('#detail-title').textContent=b?b.name:'校園總覽';
  $('#detail-description').textContent=state.floor==='B1'?'第2、3、4棟有地下室，僅示意量體；地下室分間、入口與深度尚未確認。':b?b.description:'校舍依圖面相對關係配置，點選建築可查看各樓層空間。';
  $('#view-name').textContent=`${b?b.name:'全校鳥瞰'}${state.floor==='all'?'':' · '+state.floor}`;
+ if(state.room==='room-1103'){
+  $('#view-name').textContent='第一棟 · 教務處';
+  $('#detail-title').textContent='教務處';
+  $('#detail-description').textContent='第一棟一樓 1103。門窗、辦公桌及設備位置依照片估繪。';
+ }
  renderRooms();
 }
 function renderRooms(){
@@ -155,7 +172,7 @@ function renderRooms(){
  const list=data.rooms.filter(r=>(!state.building||r.buildingId===state.building)&&(state.floor==='all'||r.floor===state.floor)&&(!term||[r.code,r.displayName,r.building].join(' ').toLowerCase().includes(term)));
  $('#space-count').textContent=list.length;$('#result-count').textContent=state.floor==='B1'?'地下室尚未配置教室資料':`符合條件 ${list.length} 個空間`;
  const container=$('#room-list');container.replaceChildren();
- for(const r of list){const button=document.createElement('button');button.className='room'+(state.room===r.id?' active':'');const title=document.createElement('b');title.textContent=r.displayName;const sub=document.createElement('small');sub.textContent=`${r.building} · ${r.floor}${r.code?' · '+r.code:' · 無編碼'}`;button.append(title,sub);const note=roomNote(r);if(note){const e=document.createElement('em');e.textContent=note;button.append(e);}button.addEventListener('click',()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});state.room=r.id;state.building=r.buildingId;state.floor=r.floor;update();const mesh=roomMeshes.find(m=>m.userData.room===r.id);if(mesh){const p=mesh.getWorldPosition(new THREE.Vector3());animateTo(p.clone().add(new THREE.Vector3(-16,25,27)),p);}});container.append(button);}
+ for(const r of list){const button=document.createElement('button');button.className='room'+(state.room===r.id?' active':'');const title=document.createElement('b');title.textContent=r.displayName;const sub=document.createElement('small');sub.textContent=`${r.building} · ${r.floor}${r.code?' · '+r.code:' · 無編碼'}`;button.append(title,sub);const note=roomNote(r);if(note){const e=document.createElement('em');e.textContent=note;button.append(e);}button.addEventListener('click',()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});focusRoom(r,[-16,25,27]);});container.append(button);}
 }
 function initUI(){
  $('#neighborhood-open').onclick=()=>openNeighborhood();
@@ -173,14 +190,12 @@ function initUI(){
    $('#search').value='';
    if(stop.area){focusSports(sportsAreas[stop.area]);return;}
    if(!stop.room){state.building=null;state.floor='all';state.room=null;update();home();return;}
-   const r=data.rooms.find(r=>r.id===stop.room),mesh=roomMeshes.find(m=>m.userData.room===stop.room);
-   if(!r||!mesh)return;
-   Object.assign(state,{building:r.buildingId,floor:r.floor,room:r.id});update();
-   const p=mesh.getWorldPosition(new THREE.Vector3());animateTo(p.clone().add(new THREE.Vector3(-18,24,30)),p);
+   const r=data.rooms.find(r=>r.id===stop.room);
+   if(r)focusRoom(r,[-18,24,30]);
   },
   onExit:({restore})=>{if(restore&&tourReturn){Object.assign(state,tourReturn.state);$('#search').value=tourReturn.search;update();animateTo(tourReturn.position,tourReturn.target);}tourReturn=null;}
  });
- walk=createGroundWalk({camera,controls,canvas:renderer.domElement,config,
+ walk=createGroundWalk({camera,controls,scene,canvas:renderer.domElement,config,
   onStart:()=>{tour?.stop({restore:false,focus:false});transition=null;walkReturn={state:{...state},search:$('#search').value};Object.assign(state,{building:null,floor:'all',room:null});$('#search').value='';update();setCorridorWalkView(true);$('#view-name').textContent='校園地面漫遊';},
   onExit:({restore})=>{if(restore&&walkReturn){Object.assign(state,walkReturn.state);$('#search').value=walkReturn.search;}walkReturn=null;setCorridorWalkView(false);update();}
  });
@@ -196,7 +211,7 @@ function frame(){
  if(walk?.active)walk.update(performance.now());else controls.update();
  const near=walk?.active ? .1 : Math.max(.1,camera.position.distanceTo(controls.target)/100);
  if(Math.abs(camera.near-near)>.04){camera.near=near;camera.updateProjectionMatrix();}
- campusSky.update(camera);
+ campusSky.update(camera,!walk?.active&&state.floor==='all'&&camera.position.y>60,performance.now());
  renderer.render(scene,camera);
  const width=$('#scene').clientWidth,height=$('#scene').clientHeight;
  const showNeighborhood=neighborhoodOverview&&neighborhood?.visible&&!walk?.active;
@@ -214,7 +229,7 @@ function frame(){
 }
 async function start(){
  const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.10').then(response=>response.ok?response.json():null).catch(()=>null);
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.12')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.13')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,4200);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);
@@ -234,9 +249,10 @@ async function start(){
  }
  campusSky=startCampusWeather(scene,hemisphere,sun,walk.lookAtSky);
  update();$('#loading').hidden=true;frame();
- const area=new URLSearchParams(location.search).get('area');
+ const query=new URLSearchParams(location.search),area=query.get('area');
  if(area==='places'||area==='neighborhood')openNeighborhood();
  else if(area&&Object.hasOwn(sportsAreas,area))openSports(sportsAreas[area]);
+ else if(query.get('room')==='1103')focusRoom(data.rooms.find(r=>r.id==='room-1103'),[-16,25,27]);
  window.campusDebug={state,data,config,floorGroups,roomMeshes,stairMarkers,scene,renderer,camera,controls,tour,walk,neighborhoodData};
 }
 start().catch(e=>{console.error(e);$('#loading').textContent='模型載入失敗。請重新整理網頁，並確認瀏覽器支援WebGL 2。錯誤：'+e.message;});
