@@ -76,16 +76,42 @@ const placeKinds = {
   medical: ['＋', '醫療院所']
 };
 
+export function createNeighborhoodRoadLabels(roads) {
+  const layer = document.querySelector('#neighborhood-roads');
+  const temp = new THREE.Vector3();
+  const entries = roads.map(road => {
+    const label = document.createElement('span');
+    label.className = 'road-name';
+    label.textContent = road.name;
+    layer.append(label);
+    return { road, label };
+  });
+  return (camera, width, height, visible) => {
+    layer.hidden = !visible;
+    if (!visible) return;
+    for (const { road, label } of entries) {
+      temp.set(road.position[0], 1, road.position[1]).project(camera);
+      label.hidden = temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .91 || Math.abs(temp.y) > .93;
+      if (!label.hidden) {
+        label.style.left = (temp.x * .5 + .5) * width + 'px';
+        label.style.top = (-temp.y * .5 + .5) * height + 'px';
+      }
+    }
+  };
+}
+
 export function createNeighborhoodPlaces(places) {
   const layer = document.querySelector('#neighborhood-places');
   const list = document.querySelector('#neighborhood-places-list');
   const listItems = list.querySelector('ul');
   const detail = document.querySelector('#place-detail');
   const legend = document.querySelector('#place-legend');
+  const total = document.querySelector('#place-total');
   const closeButton = document.querySelector('#place-close');
   const temp = new THREE.Vector3();
   let active = null;
   let previousFocus = null;
+  let filter = 'all';
 
   function symbol(place) {
     const icon = document.createElement('span');
@@ -143,7 +169,7 @@ export function createNeighborhoodPlaces(places) {
     item.append(listButton);
     listItems.append(item);
 
-    const entry = { place, button };
+    const entry = { place, button, item };
     button.onclick = () => open(entry, button);
     listButton.onclick = () => {
       open(entry, listButton);
@@ -152,11 +178,31 @@ export function createNeighborhoodPlaces(places) {
     return entry;
   });
 
-  for (const category of new Set(places.map(place => place.category))) {
-    const item = document.createElement('span');
-    item.append(symbol({ category }), placeKinds[category][1]);
-    legend.append(item);
+  const matches = place => filter === 'all' || filter === place.category;
+  function setFilter(category) {
+    filter = category;
+    for (const button of legend.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
+    }
+    let count = 0;
+    for (const entry of entries) {
+      const shown = matches(entry.place);
+      entry.item.hidden = !shown;
+      if (shown) count++;
+    }
+    if (active && !matches(active.place)) close();
+    total.textContent = '顯示 ' + count + ' 處地標';
   }
+  for (const category of ['all', ...new Set(places.map(place => place.category))]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.filter = category;
+    if (category === 'all') button.textContent = '全部';
+    else button.append(symbol({ category }), placeKinds[category][1]);
+    button.onclick = () => setFilter(category);
+    legend.append(button);
+  }
+  setFilter('all');
   closeButton.onclick = () => close(true);
   detail.onkeydown = event => {
     if (event.key === 'Escape') {
@@ -174,7 +220,7 @@ export function createNeighborhoodPlaces(places) {
       }
       for (const { place, button } of entries) {
         temp.set(place.position[0], 7, place.position[1]).project(camera);
-        const clipped = temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .98 || Math.abs(temp.y) > .98;
+        const clipped = !matches(place) || temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .98 || Math.abs(temp.y) > .98;
         button.hidden = clipped;
         if (!clipped) {
           button.style.left = (temp.x * .5 + .5) * width + 'px';
