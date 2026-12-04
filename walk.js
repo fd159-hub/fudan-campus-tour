@@ -28,7 +28,9 @@ export function createGroundWalk({camera,controls,canvas,config,onStart,onExit})
  function lookAtSky(direction){
   if(!active){start.click();reset(sportsAreas.track.walk);}
   yaw=Math.atan2(-direction.x,-direction.z);
-  pitch=Math.min(maxPitch,Math.asin(direction.y));
+  // On phones, keep the target above the ground-walk controls.
+  const lift=innerWidth<=620?THREE.MathUtils.degToRad(7):0;
+  pitch=Math.min(maxPitch,Math.asin(direction.y)-lift);
   camera.rotation.set(pitch,yaw,0,'YXZ');
  }
  function stop({restore=true,focus=true}={}){

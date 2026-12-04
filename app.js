@@ -3,7 +3,7 @@ import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabe
 import { startCampusWeather } from './weather.js?v=0.9.11';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { createGuidedTour } from './tour.js?v=0.9.6';
-import { createGroundWalk } from './walk.js?v=0.9.11';
+import { createGroundWalk } from './walk.js?v=0.9.11-1';
 import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.6';
 import { buildCampusPerimeter } from './perimeter.js';
 import { buildFirstFloorCorridor } from './corridor.js';
