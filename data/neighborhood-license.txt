@@ -1,0 +1,15 @@
+Neighborhood building and road data
+
+© OpenStreetMap contributors
+Data and attribution: https://www.openstreetmap.org/copyright
+
+The adapted database neighborhood-osm.json is available under the
+Open Data Commons Open Database License (ODbL) v1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The file contains the coordinates used to draw the neighborhood, including
+building outlines and modeled heights, road surfaces, and parks.
+The import clips data to 500 m outside the OpenStreetMap school boundary,
+aligns it to the campus model, and excludes the campus interior.
+Height sources: height = OSM height, levels = inferred from OSM floor count,
+estimated = representative height assigned by building category.
