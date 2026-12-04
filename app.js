@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildNeighborhood } from './neighborhood.js?v=0.9.7';
+import { buildNeighborhood, createNeighborhoodPlaces } from './neighborhood.js?v=0.9.8';
+import { startCampusWeather } from './weather.js?v=0.9.8';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { createGuidedTour } from './tour.js?v=0.9.6';
 import { createGroundWalk } from './walk.js?v=0.9.6';
@@ -17,7 +18,7 @@ let transition=null,dragStart=null;
 let tour=null,tourReturn=null;
 let walk=null,walkReturn=null;
 let exterior, perimeter, sports, neighborhood, neighborhoodData;
-let neighborhoodOverview=false;
+let neighborhoodOverview=false, neighborhoodPlaces;
 const sportsLabels=[];
 const white=new THREE.MeshStandardMaterial({color:0xe6e4da,roughness:.9});
 const wall=new THREE.MeshStandardMaterial({color:0xf1f0e5,roughness:1});
@@ -99,18 +100,20 @@ function syncNeighborhood(){
  if(neighborhood)neighborhood.visible=visible;
  $('#neighborhood-credit').hidden=!visible;
 }
-function openNeighborhood(){
+function openNeighborhood(radius=500){
  if(!neighborhood)return;
  leaveWalkForNavigation();tour?.stop({restore:false,focus:false});
  Object.assign(state,{building:null,floor:'all',room:null});$('#search').value='';
  $('#neighborhood-visible').checked=true;update();neighborhoodOverview=true;
- const [left,top,right,bottom]=neighborhoodData.bounds;
+ const near=radius===200;
+ const [left,top,right,bottom]=near?neighborhoodData.placeBounds:neighborhoodData.bounds;
  const target=new THREE.Vector3((left+right)/2,0,(top+bottom)/2);
  const fit=Math.max((bottom-top)*.59,(right-left)*.57/camera.aspect);
  const distance=fit/Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
  animateTo(target.clone().add(new THREE.Vector3(0,distance*.94,distance*.34)),target);
- $('#view-name').textContent='校外 500 公尺';$('#detail-title').textContent='校外 500 公尺';
- $('#detail-description').textContent='依 OpenStreetMap 重建附近的道路、步道與建物輪廓。建物高度依樓層資料換算或以示意高度呈現。';
+ const title=near?'周邊地標 200 公尺':'校外 500 公尺';
+ $('#view-name').textContent=title;$('#detail-title').textContent=title;
+ $('#detail-description').textContent=near?'點選圖示可查看名稱、地點與距離。距離以 OpenStreetMap 校地邊界估算。':'依 OpenStreetMap 重建附近的道路、步道與建物輪廓。建物高度依樓層資料換算或以示意高度呈現。';
  if(innerWidth<=620)document.querySelector('.viewport').scrollIntoView({block:'start',behavior:'instant'});
 }
 function openSports(area){
@@ -156,7 +159,8 @@ function renderRooms(){
  for(const r of list){const button=document.createElement('button');button.className='room'+(state.room===r.id?' active':'');const title=document.createElement('b');title.textContent=r.displayName;const sub=document.createElement('small');sub.textContent=`${r.building} · ${r.floor}${r.code?' · '+r.code:' · 無編碼'}`;button.append(title,sub);const note=roomNote(r);if(note){const e=document.createElement('em');e.textContent=note;button.append(e);}button.addEventListener('click',()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});state.room=r.id;state.building=r.buildingId;state.floor=r.floor;update();const mesh=roomMeshes.find(m=>m.userData.room===r.id);if(mesh){const p=mesh.getWorldPosition(new THREE.Vector3());animateTo(p.clone().add(new THREE.Vector3(-16,25,27)),p);}});container.append(button);}
 }
 function initUI(){
- $('#neighborhood-open').onclick=openNeighborhood;
+ $('#neighborhood-open').onclick=()=>openNeighborhood();
+ $('#places-open').onclick=()=>openNeighborhood(200);
  $('#neighborhood-campus-label').onclick=()=>$('#home').click();
  $('#neighborhood-visible').onchange=syncNeighborhood;
  for(const link of document.querySelectorAll('[data-sports-area]'))link.addEventListener('click',event=>{
@@ -197,6 +201,7 @@ function frame(){
  if(Math.abs(camera.near-near)>.04){camera.near=near;camera.updateProjectionMatrix();}
  renderer.render(scene,camera);
  const width=$('#scene').clientWidth,height=$('#scene').clientHeight;
+ neighborhoodPlaces?.update(camera,width,height,neighborhoodOverview&&neighborhood?.visible&&!walk?.active);
  const campusLabel=$('#neighborhood-campus-label');
  campusLabel.hidden=!neighborhoodOverview||!neighborhood?.visible||!$('#labels').checked;
  if(!campusLabel.hidden){
@@ -215,26 +220,29 @@ function frame(){
  for(const st of stairMarkers){const v=st.position.clone().project(camera);const enabled=$('#stairs').checked&&state.floor!=='all'&&state.floor===st.floor&&(!state.building||state.building===st.building);st.el.hidden=!enabled;st.el.style.left=`${(v.x*.5+.5)*width}px`;st.el.style.top=`${(-v.y*.5+.5)*height}px`;st.el.style.display=neighborhoodOverview||v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1?'none':'';}
 }
 async function start(){
- const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.7').then(response=>response.ok?response.json():null).catch(()=>null);
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.7')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.8').then(response=>response.ok?response.json():null).catch(()=>null);
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.8')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,4200);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);
  controls=new OrbitControls(camera,renderer.domElement);controls.target.set(-16,0,8);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=12;controls.maxDistance=3200;controls.addEventListener('start',()=>transition=null);
- scene.add(new THREE.HemisphereLight(0xffffff,0x9aaa86,2.6));const sun=new THREE.DirectionalLight(0xfff9e7,3);sun.position.set(-60,100,40);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-130,right:130,top:100,bottom:-100,near:1,far:300});sun.shadow.bias=-.001;scene.add(sun);
+ const hemisphere=new THREE.HemisphereLight(0xffffff,0x9aaa86,2.6);scene.add(hemisphere);const sun=new THREE.DirectionalLight(0xfff9e7,3);sun.position.set(-60,100,40);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-130,right:130,top:100,bottom:-100,near:1,far:300});sun.shadow.bias=-.001;scene.add(sun);
  createSite();scene.userData.ground=scene.children.find(o=>o.isMesh);initUI();resize();new ResizeObserver(resize).observe($('#scene'));
  renderer.domElement.addEventListener('pointerdown',e=>dragStart=[e.clientX,e.clientY]);
  renderer.domElement.addEventListener('pointerup',e=>{if(walk?.active)return;if(!dragStart||Math.hypot(e.clientX-dragStart[0],e.clientY-dragStart[1])>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickable.filter(m=>m.parent.visible&&m.parent.parent.visible),false)[0];if(hit){tour?.stop({restore:false,focus:false});state.building=hit.object.userData.building;state.room=hit.object.userData.room||null;update();}});
  neighborhoodData=await neighborhoodRequest;
  if(neighborhoodData){
   neighborhood=buildNeighborhood(scene,neighborhoodData);
-  $('#neighborhood-open').disabled=$('#neighborhood-visible').disabled=false;
+  neighborhoodPlaces=createNeighborhoodPlaces(neighborhoodData.places);
+  $('#neighborhood-open').disabled=$('#places-open').disabled=$('#neighborhood-visible').disabled=false;
  }else{
   const status=$('#neighborhood-status');status.textContent='校外圖資暫時無法載入。';status.hidden=false;
  }
+ startCampusWeather(scene,hemisphere,sun);
  update();$('#loading').hidden=true;frame();
  const area=new URLSearchParams(location.search).get('area');
- if(area==='neighborhood')openNeighborhood();
+ if(area==='places')openNeighborhood(200);
+ else if(area==='neighborhood')openNeighborhood();
  else if(area&&Object.hasOwn(sportsAreas,area))openSports(sportsAreas[area]);
  window.campusDebug={state,data,config,floorGroups,roomMeshes,stairMarkers,scene,renderer,tour,walk,neighborhoodData};
 }

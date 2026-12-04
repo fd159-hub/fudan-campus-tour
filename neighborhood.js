@@ -67,3 +67,120 @@ export function buildNeighborhood(scene, data) {
   scene.add(group);
   return group;
 }
+
+const placeKinds = {
+  shop: ['🛒', '便利商店'],
+  park: ['🌳', '公園'],
+  community: ['親', '親子與活動場所'],
+  parking: ['P', '停車場'],
+  medical: ['＋', '醫療院所']
+};
+
+export function createNeighborhoodPlaces(places) {
+  const layer = document.querySelector('#neighborhood-places');
+  const list = document.querySelector('#neighborhood-places-list');
+  const listItems = list.querySelector('ul');
+  const detail = document.querySelector('#place-detail');
+  const legend = document.querySelector('#place-legend');
+  const closeButton = document.querySelector('#place-close');
+  const temp = new THREE.Vector3();
+  let active = null;
+  let previousFocus = null;
+
+  function symbol(place) {
+    const icon = document.createElement('span');
+    icon.className = 'place-icon';
+    icon.dataset.kind = place.category;
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = placeKinds[place.category][0];
+    return icon;
+  }
+
+  function close(restoreFocus = false) {
+    active?.button.setAttribute('aria-pressed', 'false');
+    active = null;
+    detail.hidden = true;
+    if (restoreFocus && previousFocus?.offsetWidth) previousFocus.focus({ preventScroll: true });
+    previousFocus = null;
+  }
+
+  function open(entry, trigger) {
+    close();
+    active = entry;
+    previousFocus = trigger;
+    const { place, button } = entry;
+    button.setAttribute('aria-pressed', 'true');
+    detail.querySelector('#place-name').textContent = place.name;
+    detail.querySelector('#place-distance').textContent =
+      placeKinds[place.category][1] + ' · 距校界直線約 ' + place.distance + ' 公尺';
+    const address = detail.querySelector('#place-address');
+    address.textContent = place.address || '';
+    address.hidden = !place.address;
+    const source = detail.querySelector('#place-source');
+    source.href = place.source || place.osm;
+    source.textContent = place.source ? '查閱市府資訊' : 'OpenStreetMap 圖資';
+    detail.hidden = false;
+    closeButton.focus({ preventScroll: true });
+  }
+
+  const entries = places.map(place => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'place-marker';
+    button.title = place.name;
+    button.setAttribute('aria-label', place.name + '，' + placeKinds[place.category][1]);
+    button.setAttribute('aria-pressed', 'false');
+    button.append(symbol(place));
+    layer.append(button);
+
+    const item = document.createElement('li');
+    const listButton = document.createElement('button');
+    const name = document.createElement('span');
+    listButton.type = 'button';
+    listButton.className = 'place-list-button';
+    name.textContent = place.name;
+    listButton.append(symbol(place), name);
+    item.append(listButton);
+    listItems.append(item);
+
+    const entry = { place, button };
+    button.onclick = () => open(entry, button);
+    listButton.onclick = () => {
+      open(entry, listButton);
+      if (innerWidth <= 620) detail.closest('.viewport').scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+    return entry;
+  });
+
+  for (const category of new Set(places.map(place => place.category))) {
+    const item = document.createElement('span');
+    item.append(symbol({ category }), placeKinds[category][1]);
+    legend.append(item);
+  }
+  closeButton.onclick = () => close(true);
+  detail.onkeydown = event => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      close(true);
+    }
+  };
+
+  return {
+    update(camera, width, height, visible) {
+      layer.hidden = list.hidden = !visible;
+      if (!visible) {
+        if (active) close();
+        return;
+      }
+      for (const { place, button } of entries) {
+        temp.set(place.position[0], 7, place.position[1]).project(camera);
+        const clipped = temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .98 || Math.abs(temp.y) > .98;
+        button.hidden = clipped;
+        if (!clipped) {
+          button.style.left = (temp.x * .5 + .5) * width + 'px';
+          button.style.top = (-temp.y * .5 + .5) * height + 'px';
+        }
+      }
+    }
+  };
+}
