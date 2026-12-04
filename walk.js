@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { roundaboutView, roundaboutBlocked } from './roundabout.js?v=0.9.15';
 import { gateObstacles, gateView } from './architecture.js?v=0.9.6';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView } from './corridor.js?v=0.9.14';
@@ -32,7 +33,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   for(const p of areas){const rect=document.createElementNS(svgNS,'rect');for(const [key,value] of Object.entries({x:p.x-p.width/2,y:p.z-p.depth/2,width:p.width,height:p.depth,fill}))rect.setAttribute(key,value);$('#walk-map-buildings').append(rect);}
  }
  for(const b of config.buildings){const rect=document.createElementNS(svgNS,'rect');for(const [k,v] of Object.entries({x:b.x-b.width/2,y:b.z-b.depth/2,width:b.width,height:b.depth,fill:'#cbd7bd',stroke:'#708965','stroke-width':.6}))rect.setAttribute(k,v);$('#walk-map-buildings').append(rect);}
- function blocked(x,z){if(x<bounds.left+radius||x>bounds.right-radius||z<bounds.north+radius||z>bounds.south-radius)return true;return solids.some(p=>{const cx=Math.max(p.x-p.width/2,Math.min(x,p.x+p.width/2)),cz=Math.max(p.z-p.depth/2,Math.min(z,p.z+p.depth/2));return (x-cx)**2+(z-cz)**2<radius**2;});}
+ function blocked(x,z){if(roundaboutBlocked(x,z,radius))return true;if(x<bounds.left+radius||x>bounds.right-radius||z<bounds.north+radius||z>bounds.south-radius)return true;return solids.some(p=>{const cx=Math.max(p.x-p.width/2,Math.min(x,p.x+p.width/2)),cz=Math.max(p.z-p.depth/2,Math.min(z,p.z+p.depth/2));return (x-cx)**2+(z-cz)**2<radius**2;});}
  function clear(){keys.clear();held.clear();look=null;document.querySelectorAll('.walk-direction').forEach(b=>b.classList.remove('pressed'));}
  function selectCharacter(){
   const name=character.value;
@@ -107,6 +108,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  $('#walk-exit').onclick=()=>stop();$('#walk-reset').onclick=()=>reset();$('#walk-gate').onclick=()=>reset(gateView);
  $('#walk-corridor').onclick=()=>reset(corridorView);
  $('#walk-office').onclick=()=>reset(officeView);
+ $('#walk-roundabout').onclick=()=>reset(roundaboutView);
  for(const [id,area] of Object.entries(sportsAreas))$('#walk-'+id).onclick=()=>reset(area.walk);
  window.addEventListener('keydown',e=>{if(!active||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape'){e.preventDefault();stop();return;}const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key)){e.preventDefault();keys.add(key);}});
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});

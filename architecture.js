@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildRoundabout } from './roundabout.js?v=0.9.15';
 
 const gate = { x: -18, z: 46, depth: 1.1 };
 export const gateView = { x: -7, z: 47.9, yaw: 0, pitch: 0.03 };
@@ -179,8 +180,7 @@ export function buildSchoolGate(scene) {
   plaza.name = 'photo-model-entry-plaza';
   scene.add(plaza);
   block(plaza, finish(0xc0a680), -12, -0.15, 26.6, 34, 0.12, 20.5);
-  const accents = [0x799e98, 0x9fb9b1, 0xb95849, 0xd4cbb7, 0x82978d];
-  accents.forEach((color, index) => block(plaza, finish(color), -19 + index * 3.3, -0.075, 24, 2.6, 0.028, 13.2));
+  buildRoundabout(plaza);
   block(plaza, finish(0x9b5b4d), -12, -0.06, 34, 34, 0.02, 0.55);
   return { group, plaza };
 }
