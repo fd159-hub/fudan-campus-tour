@@ -204,7 +204,7 @@ export function createNeighborhoodPlaces(places) {
       if(place.name==='育達高中')return './assets/place-logos/yuda.jpg';
     }
     if(place.category==='shop'){
-      if(/^7-Eleven/i.test(place.name))return './assets/place-logos/seven-eleven.png';
+      if(/^7-Eleven/i.test(place.name))return './assets/place-logos/seven-eleven.ico';
       if(/^全家/.test(place.name))return './assets/place-logos/familymart.png';
     }
     return null;
@@ -220,7 +220,7 @@ export function createNeighborhoodPlaces(places) {
       const img=document.createElement('img');img.src=logo;img.alt='';img.width=28;img.height=28;
       img.onerror=()=>{icon.classList.remove('has-logo');icon.textContent=placeKinds[place.category][0];};
       icon.replaceChildren(img);icon.classList.add('has-logo');
-      if(place.name==='育達高中'||/^7-Eleven/i.test(place.name))icon.classList.add('wide-logo');
+      if(place.name==='育達高中')icon.classList.add('emblem-crop');
     }
     return icon;
   }
@@ -260,7 +260,6 @@ export function createNeighborhoodPlaces(places) {
     button.setAttribute('aria-label', place.name + '，' + placeKinds[place.category][1]);
     button.setAttribute('aria-pressed', 'false');
     button.append(symbol(place));
-    if(place.name==='育達高中'||/^7-Eleven/i.test(place.name))button.classList.add('wide-place');
     if (place.distance === 0) {
       button.classList.add('campus-place');
       const label = document.createElement('span');
@@ -342,7 +341,7 @@ export function createNeighborhoodPlaces(places) {
         temp.set(place.position[0], 7, place.position[1]).project(camera);
         const radius = width < 580 ? 15 : 18;
         const box = { x: (temp.x * .5 + .5) * width, y: (-temp.y * .5 + .5) * height,
-          halfWidth: place.distance === 0 ? 49 : (place.name==='育達高中'||/^7-Eleven/i.test(place.name))?40:radius, halfHeight: radius };
+          halfWidth: place.distance === 0 ? 49 : radius, halfHeight: radius };
         const clipped = !matches(place) || !nearby(place) || temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .98
           || Math.abs(temp.y) > .98 || occupied.some(other => overlaps(box, other));
         button.hidden = clipped;

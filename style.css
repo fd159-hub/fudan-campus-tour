@@ -79,5 +79,6 @@ body.touring:not(.walking) .campus-weather{bottom:auto;top:88px}
 .sky-actions button canvas,.walking .campus-weather .sky-actions canvas{width:18px;height:18px}
 .place-icon.has-logo{background:white;border-radius:5px;overflow:hidden}
 .place-icon.has-logo img{width:100%;height:100%;object-fit:contain;display:block}
-.place-icon.wide-logo{width:70px}
-.place-marker.wide-place{width:80px;border-radius:8px}
+.place-icon.emblem-crop{position:relative}
+.place-icon.emblem-crop img{position:absolute;left:0;top:0;width:700%;height:auto;max-width:none}
+
