@@ -19,7 +19,14 @@ const rooms = [
   region(officeBounds.east, 26.45, 2.55, 10.327)
 ];
 const construction = region(west, workEdge, 0, front);
-const stair = region(hall - 2.34, hall + 2.34, 2.45, 5.7);
+export const corridorStairs = {x: hall, halfWidth: 2.34, front: 5.6825, back: 2.45, tread: .26, rise: .16, count: 12};
+export function stairHeight(x,z) {
+  const s = corridorStairs;
+  if (Math.abs(x-s.x)>s.halfWidth || z>s.front || z<s.back) return 0;
+  return Math.min(s.count,Math.floor((s.front-z)/s.tread)+1)*s.rise;
+}
+// Closed sides and upper end: this flight has no verified connection to 2F.
+const stairWalls = [region(hall-2.34,hall-2.20,2.35,5.7),region(hall+2.20,hall+2.34,2.35,5.7),region(hall-2.34,hall+2.34,2.30,2.45),region(hall-.05,hall+.05,2.45,5.7)];
 const rails = [
   region(bypassOpening, hall - 4.12, front - railDepth, front),
   region(hall + 4.12, east, front - railDepth, front),
@@ -27,7 +34,7 @@ const rails = [
   region(east - railDepth, east, railDepth, front - railDepth)
 ];
 const portalPiers = [hall - 4.28, hall + 4.28].map(x => region(x - 0.375, x + 0.375, front - 0.70, front + 0.06));
-export const corridorObstacles = [...rooms, construction, stair, ...rails, ...portalPiers];
+export const corridorObstacles = [...rooms, construction, ...stairWalls, ...rails, ...portalPiers];
 
 const finish = (color, map) => new THREE.MeshStandardMaterial({ color, map, roughness: 0.85 });
 const unit = new THREE.BoxGeometry(1, 1, 1);

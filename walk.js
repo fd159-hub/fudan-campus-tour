@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { roundaboutView, roundaboutBlocked } from './roundabout.js?v=0.9.15';
 import { gateObstacles, gateView } from './architecture.js?v=0.9.6';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
-import { corridorObstacles, corridorView } from './corridor.js?v=0.9.14';
+import { corridorObstacles, corridorView, stairHeight } from './corridor.js?v=0.9.17';
 import { officeObstacles, officeView } from './office.js?v=0.9.14';
-import { createAvatar } from './avatars.js?v=0.9.14';
+import { createAvatar } from './avatars.js?v=0.9.17';
 import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.16';
 
 export function createGroundWalk({camera,controls,scene,canvas,config,onStart,onExit}){
@@ -20,7 +20,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  const firstBuilding=config.floorLayouts['B1:1F'].envelope,secondBuilding=config.floorLayouts['B2:1F'].envelope;
  const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,officeObstacles,sportsObstacles(secondBuilding));
  const keys=new Set(),held=new Map();let active=false,saved=null,yaw=0,pitch=-.04,look=null,last=0,blockedAt=-Infinity;
- let thirdPerson=false,stepPhase=0,heading=0;
+ let thirdPerson=false,stepPhase=0,heading=0,runEnabled=false,motion={mode:"idle"};
  const svgNS='http://www.w3.org/2000/svg';
  const sportsMap=Object.values(sportsAreas).map(area=>area.map);
  sportsMap.push(...basketballConnections(firstBuilding,secondBuilding));
@@ -51,7 +51,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   }
   const slope=THREE.MathUtils.clamp(-.30+pitch*.7,-1.10,.12);
   offset.set(Math.sin(yaw)*Math.cos(slope),-Math.sin(slope),Math.cos(yaw)*Math.cos(slope));
-  focus.set(player.x,1.05,player.z);
+  focus.set(player.x,player.y-.60,player.z);
   // Shorten the camera boom before it reaches a wall.
   let safe=0;
   for(let distance=.16;distance<=3.68;distance+=.16){
@@ -69,9 +69,9 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   camera.lookAt(focus);
   avatar.visible=Boolean(model);
   const animate=moving&&!reducedMotion.matches;
-  avatar.position.set(player.x,.15+(animate?Math.abs(Math.sin(stepPhase))*.026:0),player.z);
+  avatar.position.set(player.x,player.y-1.50,player.z);
   avatar.rotation.y=heading;
-  model?.userData.pose(stepPhase,animate);
+  model?.userData.pose(stepPhase,animate,motion);
  }
  function setPerspective(enabled){
   thirdPerson=enabled;
@@ -81,6 +81,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   if(enabled)selectCharacter();
   else placeCamera();
  }
+ $('#walk-run').onclick=()=>{runEnabled=!runEnabled;$('#walk-run').setAttribute('aria-pressed',String(runEnabled));};
  perspective.onclick=()=>setPerspective(!thirdPerson);
  character.onchange=selectCharacter;
  function reset(view={x:spawn.x,z:spawn.z,yaw:0}){player.set(view.x,spawn.y,view.z);yaw=heading=view.yaw;pitch=view.pitch??-.04;placeCamera();clear();blockedAt=-Infinity;$('#walk-message').textContent='';}
@@ -124,8 +125,8 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   const directions=new Set(held.values());let forward=(keys.has('w')||keys.has('arrowup')||directions.has('forward')?1:0)-(keys.has('s')||keys.has('arrowdown')||directions.has('back')?1:0);
   let strafe=(keys.has('d')||directions.has('right')?1:0)-(keys.has('a')||directions.has('left')?1:0);
   if(keys.has('arrowleft'))yaw+=dt*1.4;if(keys.has('arrowright'))yaw-=dt*1.4;
-  const oldX=player.x,oldZ=player.z;
-  const length=Math.hypot(forward,strafe);if(length){forward/=length;strafe/=length;const distance=dt*(keys.has('shift')?4:2.4),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*distance,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*distance;
+  const oldX=player.x,oldZ=player.z,oldHeight=stairHeight(player.x,player.z);
+  const length=Math.hypot(forward,strafe);if(length){forward/=length;strafe/=length;const distance=dt*(oldHeight>0? .65 : (keys.has('shift')||runEnabled)?3.2:1.5),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*distance,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*distance;
    const steps=Math.max(1,Math.ceil(distance/.12));
    for(let i=0;i<steps;i++){
     if(!blocked(player.x+dx/steps,player.z))player.x+=dx/steps;else blockedAt=now;
@@ -134,7 +135,15 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   }
   const traveled=Math.hypot(player.x-oldX,player.z-oldZ);
   if(traveled>0)heading=Math.atan2(oldX-player.x,oldZ-player.z);
-  stepPhase+=traveled*8;
+  const height=stairHeight(player.x,player.z);
+  player.y += THREE.MathUtils.clamp(1.65+height-player.y,-dt*2,dt*2);
+  const onStairs=height>0||oldHeight>0;
+  motion={mode:onStairs ? (Math.cos(heading)>=0?'upstairs':'downstairs') : (keys.has('shift')||runEnabled)?'run':'walk',
+   footHeight:(index,z)=>{
+    const x=(index===0?-.09:.09);
+    return stairHeight(player.x+Math.cos(heading)*x+Math.sin(heading)*z,player.z-Math.sin(heading)*x+Math.cos(heading)*z)-(player.y-1.65);
+   }};
+  stepPhase+=traveled*(onStairs?Math.PI/.26:5.8);
   placeCamera(traveled>0);
   $('#walk-message').textContent=now-blockedAt<1200?'前方有設施、校舍或步道邊界。':'';
   $('#walk-map-position').setAttribute('cx',player.x);$('#walk-map-position').setAttribute('cy',player.z);

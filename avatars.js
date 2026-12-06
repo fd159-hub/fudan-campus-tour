@@ -98,64 +98,87 @@ function makeHead(parent, girl) {
 export function createAvatar(girl) {
   const group = new THREE.Group();
   group.name = girl ? 'fudan-girl' : 'fudan-boy';
-  makeHead(group, girl);
-  shape(group, skin, 0, .840, 0, .093, .082, .078);
-  shape(group, red, 0, .665, .008, .202, .225, .115);
-  shape(group, gold, 0, .760, -.085, .089, .039, .037);
+  const body = new THREE.Group();
+  group.add(body);
+  makeHead(body, girl);
+  shape(body, skin, 0, .840, 0, .093, .082, .078);
+  shape(body, red, 0, .665, .008, .202, .225, .115);
+  shape(body, gold, 0, .760, -.085, .089, .039, .037);
   if (girl) {
     const skirt = new THREE.CylinderGeometry(.147, .219, .179, 20);
-    mesh(group, skirt, capRed, 0, .438, .006, 1, 1, .69);
-    mesh(group, skirt, gold, 0, .368, .006, 1.006, .13, .694);
+    mesh(body, skirt, capRed, 0, .438, .006, 1, 1, .69);
+    mesh(body, skirt, gold, 0, .368, .006, 1.006, .13, .694);
   } else {
-    shape(group, shorts, 0, .428, .013, .186, .113, .104);
-    shape(group, teal, 0, .638, .112, .165, .204, .098);
-    shape(group, navy, 0, .599, .182, .138, .118, .055);
-    shape(group, teal, 0, .580, .226, .099, .062, .023);
+    shape(body, shorts, 0, .428, .013, .186, .113, .104);
+    shape(body, teal, 0, .638, .112, .165, .204, .098);
+    shape(body, navy, 0, .599, .182, .138, .118, .055);
+    shape(body, teal, 0, .580, .226, .099, .062, .023);
     for (const side of [-1, 1]) {
-      const strap = shape(group, navy, side * .133, .686, -.071, .022, .153, .035);
+      const strap = shape(body, navy, side * .133, .686, -.071, .022, .153, .035);
       strap.rotation.z = side * .18;
     }
   }
 
+  // Nested pivots retain real joint locations; feet face local -Z.
   const legs = [], arms = [];
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Group();
-    leg.position.set(side * .090, .436, .012);
-    group.add(leg);
-    legs.push(leg);
-    if (!girl) shape(leg, shorts, 0, -.049, 0, .085, .100, .093);
-    shape(leg, skin, 0, -.211, .002, .059, .140, .058);
-    shape(leg, white, 0, -.304, .002, .066, .045, .062);
-    const shoe = girl ? gold : teal;
-    shape(leg, dark, 0, -.389, -.044, .088, .036, .133);
-    shape(leg, shoe, 0, -.360, -.048, .084, .051, .127);
-    shape(leg, gold, 0, -.373, -.123, .074, .031, .053);
-
-    const arm = new THREE.Group();
-    arm.position.set(side * .170, .775, .002);
-    arm.rotation.z = side * .23;
-    group.add(arm);
-    arms.push(arm);
-    shape(arm, red, side * .015, -.064, 0, .080, .087, .078);
-    shape(arm, skin, side * .029, -.148, -.010, .051, .096, .052);
-    shape(arm, skin, side * .027, -.221, -.033, .058, .060, .052);
+  function joint(parent, name, x, y, z) {
+    const pivot = new THREE.Group(); pivot.name = name;
+    pivot.position.set(x, y, z); parent.add(pivot); return pivot;
   }
-  const booklet = mesh(arms[1], cube, paper, .039, -.177, -.082, .124, .166, .023);
-  booklet.rotation.z = -.21;
+  for (const side of [-1, 1]) {
+    const label = side < 0 ? 'left' : 'right';
+    const hip = joint(body, label + '-hip', side * .09, .436, .012);
+    const knee = joint(hip, label + '-knee', 0, -.175, 0);
+    const ankle = joint(knee, label + '-ankle', 0, -.175, 0);
+    if (!girl) shape(hip, shorts, 0, -.04, 0, .082, .09, .09);
+    shape(hip, skin, 0, -.108, 0, .057, .093, .057);
+    shape(knee, skin, 0, -.075, 0, .054, .093, .054);
+    shape(knee, white, 0, -.144, 0, .063, .04, .06);
+    shape(ankle, dark, 0, -.039, -.044, .088, .036, .133);
+    shape(ankle, girl ? gold : teal, 0, -.01, -.048, .084, .051, .127);
+    shape(ankle, gold, 0, -.023, -.123, .074, .031, .053);
+    legs.push({hip,knee,ankle});
+    const shoulder = joint(body, label + '-shoulder', side * .17, .775, .002);
+    shoulder.rotation.z = side * .23;
+    const elbow = joint(shoulder, label + '-elbow', side * .02, -.125, 0);
+    shape(shoulder, red, side * .015, -.06, 0, .08, .085, .078);
+    shape(elbow, skin, 0, -.042, 0, .05, .066, .05);
+    shape(elbow, skin, 0, -.105, -.01, .058, .06, .052);
+    arms.push({shoulder,elbow});
+  }
+  mesh(arms[1].elbow, cube, paper, .019, -.065, -.065, .124, .166, .023);
   if (girl) {
     const magnifier = new THREE.Mesh(new THREE.TorusGeometry(.065, .011, 8, 18), teal);
-    magnifier.position.set(-.047, -.167, -.074);
-    arms[0].add(magnifier);
-    tube(arms[0], dark, [[-.047,-.228,-.074],[-.044,-.261,-.071]], .011);
+    magnifier.position.set(-.027, -.05, -.06); arms[0].elbow.add(magnifier);
+    tube(arms[0].elbow, dark, [[-.027,-.11,-.06],[-.024,-.14,-.06]], .011);
   }
-
-  group.userData.pose = (phase, moving) => {
-    const swing = moving ? Math.sin(phase) : 0;
-    for (const [index, leg] of legs.entries()) {
-      const direction = index === 0 ? 1 : -1;
-      leg.rotation.x = direction * swing * .40;
-      arms[index].rotation.x = -direction * swing * .24;
+  group.userData.joints = {legs,arms,body};
+  group.userData.pose = (phase, moving, motion = {}) => {
+    const running = moving && motion.mode === 'run';
+    const stairs = moving && ['upstairs','downstairs'].includes(motion.mode);
+    const descending = motion.mode === 'downstairs';
+    const amplitude = running ? .105 : stairs ? .07 : .075;
+    body.position.y = moving ? (running ? .025 : .009) * (1-Math.cos(phase*2)) : 0;
+    // Head and torso stay balanced above the supporting foot.
+    body.rotation.z = moving ? Math.sin(phase) * (running ? .025 : .012) : 0;
+    for (let i=0;i<2;i++) {
+      const t = phase + i*Math.PI, swing = moving ? Math.sin(t) : 0;
+      const lift = moving ? Math.max(0,Math.cos(t)) * (running ? .115 : stairs ? (descending ? .09 : .15) : .045) : 0;
+      const footZ = -swing * amplitude;
+      const ground = motion.footHeight ? motion.footHeight(i, footZ) : 0;
+      // Two-link inverse kinematics, with knees bending forward and ankles compensating.
+      const down = Math.max(.12,.35-lift-ground+body.position.y);
+      const reach = Math.min(.3499,Math.hypot(down,footZ));
+      const kneeAngle = Math.acos(THREE.MathUtils.clamp((reach*reach-2*.175*.175)/(2*.175*.175),-1,1));
+      const hipAngle = Math.atan2(-footZ,down) + kneeAngle/2;
+      const {hip,knee,ankle} = legs[i];
+      hip.rotation.x = hipAngle; knee.rotation.x = -kneeAngle;
+      ankle.rotation.x = -hipAngle+kneeAngle;
+      arms[i].shoulder.rotation.x = -swing*(running ? .75 : stairs ? .35 : .38);
+      arms[i].elbow.rotation.x = running ? 1.35 : stairs ? .65 : .25;
     }
+    group.userData.motion = moving ? (motion.mode || 'walk') : 'idle';
   };
+  group.userData.pose(0,false);
   return group;
 }
