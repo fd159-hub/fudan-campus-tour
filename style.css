@@ -70,3 +70,14 @@ body:not(.walking) .hint{left:18px;bottom:12px}
 
 .weather-note{font-size:11px;color:var(--muted);line-height:1.7}
 body.touring:not(.walking) .campus-weather{bottom:auto;top:88px}
+
+/* A single compact line for both celestial bodies. */
+.sky-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+.sky-actions button,.walking .campus-weather .sky-actions button{min-width:0;min-height:28px;padding:2px 4px;gap:4px}
+.sky-actions button>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.sky-position{display:inline;font-size:10px}
+.sky-actions button canvas,.walking .campus-weather .sky-actions canvas{width:18px;height:18px}
+.place-icon.has-logo{background:white;border-radius:5px;overflow:hidden}
+.place-icon.has-logo img{width:100%;height:100%;object-fit:contain;display:block}
+.place-icon.wide-logo{width:70px}
+.place-marker.wide-place{width:80px;border-radius:8px}

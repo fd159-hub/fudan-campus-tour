@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { initLandscapes } from './landscapes.js?v=0.9.21';
-import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabels } from './neighborhood.js?v=0.9.10';
-import { startCampusWeather } from './weather.js?v=0.9.21';
+import { initLandscapes } from './landscapes.js?v=0.9.22';
+import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabels } from './neighborhood.js?v=0.9.22';
+import { startCampusWeather } from './weather.js?v=0.9.22';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createGuidedTour } from './tour.js?v=0.9.21';
-import { createGroundWalk } from './walk.js?v=0.9.21';
+import { createGuidedTour } from './tour.js?v=0.9.22';
+import { createGroundWalk } from './walk.js?v=0.9.22';
 import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.15';
 import { buildCampusPerimeter } from './perimeter.js';
-import { buildFirstFloorCorridor } from './corridor.js?v=0.9.21';
+import { buildFirstFloorCorridor } from './corridor.js?v=0.9.22';
 import { buildOffice, officeFootprint } from './office.js?v=0.9.14';
-import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.21';
+import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.22';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -109,7 +109,11 @@ function createSite(){
  for(const st of stairMarkers){const el=document.createElement('span');el.className='map-label stair-label';el.textContent='樓梯';el.setAttribute('aria-label','樓梯位置示意');el.hidden=true;$('#labels-layer').append(el);st.el=el;}
 }
 function syncNeighborhood(){
- const visible=Boolean(neighborhood)&&state.floor!=='B1'&&$('#neighborhood-visible').checked;
+ const distance=camera.position.distanceTo(controls.target);
+ const span=2*distance*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*Math.min(camera.aspect,1);
+ const outside=controls.target.x < -105 || controls.target.x > 70 || controls.target.z < -65 || controls.target.z > 56;
+ const visible=Boolean(neighborhood)&&state.floor==='all'&&!walk?.active&&(span>=130||outside);
+ neighborhoodOverview=visible&&span>450;
  if(neighborhood)neighborhood.visible=visible;
  $('#neighborhood-credit').hidden=!visible;
 }
@@ -117,7 +121,7 @@ function openNeighborhood(){
  if(!neighborhood)return;
  leaveWalkForNavigation();tour?.stop({restore:false,focus:false});
  Object.assign(state,{building:null,floor:'all',room:null});$('#search').value='';
- $('#neighborhood-visible').checked=true;update();neighborhoodOverview=true;
+ update();
  const [left,top,right,bottom]=neighborhoodData.bounds;
  const target=new THREE.Vector3((left+right)/2,0,(top+bottom)/2);
  const fit=Math.max((bottom-top)*.59,(right-left)*.57/camera.aspect);
@@ -203,7 +207,6 @@ function initUI(){
  });
 
  $('#neighborhood-open').onclick=()=>openNeighborhood();
- $('#neighborhood-visible').onchange=syncNeighborhood;
  for(const link of document.querySelectorAll('[data-sports-area]'))link.addEventListener('click',event=>{
   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   event.preventDefault();openSports(sportsAreas[link.dataset.sportsArea]);
@@ -239,11 +242,14 @@ function frame(){
  const near=walk?.active ? .1 : Math.max(.1,camera.position.distanceTo(controls.target)/100);
  if(Math.abs(camera.near-near)>.04){camera.near=near;camera.updateProjectionMatrix();}
  campusSky.update(camera,!walk?.active&&state.floor==='all'&&camera.position.y>60,performance.now());
+ syncNeighborhood();
  renderer.render(scene,camera);
  const width=$('#scene').clientWidth,height=$('#scene').clientHeight;
- const showNeighborhood=neighborhoodOverview&&neighborhood?.visible&&!walk?.active;
- const markers=neighborhoodPlaces?.update(camera,width,height,showNeighborhood);
- neighborhoodRoadLabels?.(camera,width,height,showNeighborhood&&$('#labels').checked,controls.getDistance()<780,markers);
+ const showNeighborhood=neighborhood?.visible&&!walk?.active&&$('#labels').checked;
+ const viewRadius=THREE.MathUtils.clamp(controls.getDistance()*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*Math.min(camera.aspect,1)*1.5,65,800);
+ const vicinity={x:controls.target.x,z:controls.target.z,radius:viewRadius};
+ const markers=neighborhoodPlaces?.update(camera,width,height,showNeighborhood,vicinity);
+ neighborhoodRoadLabels?.(camera,width,height,showNeighborhood&&$('#labels').checked,viewRadius<115,markers,vicinity);
  const northPoint=controls.target.clone().add(new THREE.Vector3(0,0,-10)).project(camera),centerPoint=controls.target.clone().project(camera);
  $('.north span').style.transform=`rotate(${Math.atan2((northPoint.x-centerPoint.x)*width,(northPoint.y-centerPoint.y)*height)}rad)`;
  for(const {el,b} of labels){const y=walk?.active?2.8:state.floor==='all'?17:state.floor==='B1'?-2:floorY(state.floor)+4;const v=new THREE.Vector3(b.x,y,b.z).project(camera);el.style.left=`${(v.x*.5+.5)*width}px`;el.style.top=`${(-v.y*.5+.5)*height}px`;el.style.display=neighborhoodOverview||v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1||(state.floor==='B1'&&!b.basement)?'none':'';}
@@ -256,7 +262,7 @@ function frame(){
 }
 async function start(){
  const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.10').then(response=>response.ok?response.json():null).catch(()=>null);
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.21')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.22')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,4200);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);
@@ -270,7 +276,7 @@ async function start(){
   neighborhood=buildNeighborhood(scene,neighborhoodData);
   neighborhoodPlaces=createNeighborhoodPlaces(neighborhoodData.places);
   neighborhoodRoadLabels=createNeighborhoodRoadLabels(neighborhoodData.roadLabels);
-  $('#neighborhood-open').disabled=$('#neighborhood-visible').disabled=false;
+  $('#neighborhood-open').disabled=false;
  }else{
   const status=$('#neighborhood-status');status.textContent='校外圖資暫時無法載入。';status.hidden=false;
  }

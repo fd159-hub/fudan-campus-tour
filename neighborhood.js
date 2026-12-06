@@ -122,7 +122,7 @@ export function createNeighborhoodRoadLabels(roads) {
     layer.append(label);
     return { road, label };
   });
-  return (camera, width, height, visible, closeView, markers = []) => {
+  return (camera, width, height, visible, closeView, markers = [], vicinity) => {
     layer.hidden = !visible;
     if (!visible) {
       lastView = '';
@@ -135,7 +135,7 @@ export function createNeighborhoodRoadLabels(roads) {
     lastView = view;
     const occupied = [...markers];
     const compact = width < 580;
-    const limit = compact ? 11 : 16;
+    const limit = compact ? 6 : 12;
     let shown = 0;
     for (const { road, label } of entries) {
       let best = null, score = Infinity;
@@ -144,7 +144,17 @@ export function createNeighborhoodRoadLabels(roads) {
         const halfWidth = (road.name.length * (compact ? 9 : 11) + 12) / 2;
         for (const path of road.paths) {
           for (let i = 1; i < path.length; i++) {
-            const [x1, z1] = path[i - 1], [x2, z2] = path[i];
+            let [x1, z1] = path[i - 1], [x2, z2] = path[i];
+            if(vicinity){
+              const dx=x2-x1,dz=z2-z1,px=x1-vicinity.x,pz=z1-vicinity.z;
+              const a2=dx*dx+dz*dz,b2=2*(px*dx+pz*dz),c2=px*px+pz*pz-vicinity.radius**2;
+              if(a2<.00001){if(c2>0)continue;}
+              else{const disc=b2*b2-4*a2*c2;if(disc<0)continue;
+                const low=Math.max(0,(-b2-Math.sqrt(disc))/(2*a2)),high=Math.min(1,(-b2+Math.sqrt(disc))/(2*a2));
+                if(low>high)continue;
+                x2=x1+dx*high;z2=z1+dz*high;x1+=dx*low;z1+=dz*low;
+              }
+            }
             a.set(x1, 1, z1, 1).applyMatrix4(matrix);
             b.set(x2, 1, z2, 1).applyMatrix4(matrix);
             const segment = visibleSegment(a, b, width, height);
@@ -187,12 +197,31 @@ export function createNeighborhoodPlaces(places) {
   let previousFocus = null;
   let filter = 'all';
 
+  function logoFor(place){
+    if(place.category==='school'){
+      if(place.name==='復旦國小')return './school-logo.png';
+      if(place.name==='平興國中')return './assets/place-logos/pinghsing.png';
+      if(place.name==='育達高中')return './assets/place-logos/yuda.jpg';
+    }
+    if(place.category==='shop'){
+      if(/^7-Eleven/i.test(place.name))return './assets/place-logos/seven-eleven.png';
+      if(/^全家/.test(place.name))return './assets/place-logos/familymart.png';
+    }
+    return null;
+  }
   function symbol(place) {
     const icon = document.createElement('span');
     icon.className = 'place-icon';
     icon.dataset.kind = place.category;
     icon.setAttribute('aria-hidden', 'true');
     icon.textContent = placeKinds[place.category][0];
+    const logo=logoFor(place);
+    if(logo){
+      const img=document.createElement('img');img.src=logo;img.alt='';img.width=28;img.height=28;
+      img.onerror=()=>{icon.classList.remove('has-logo');icon.textContent=placeKinds[place.category][0];};
+      icon.replaceChildren(img);icon.classList.add('has-logo');
+      if(place.name==='育達高中'||/^7-Eleven/i.test(place.name))icon.classList.add('wide-logo');
+    }
     return icon;
   }
 
@@ -231,6 +260,7 @@ export function createNeighborhoodPlaces(places) {
     button.setAttribute('aria-label', place.name + '，' + placeKinds[place.category][1]);
     button.setAttribute('aria-pressed', 'false');
     button.append(symbol(place));
+    if(place.name==='育達高中'||/^7-Eleven/i.test(place.name))button.classList.add('wide-place');
     if (place.distance === 0) {
       button.classList.add('campus-place');
       const label = document.createElement('span');
@@ -295,20 +325,25 @@ export function createNeighborhoodPlaces(places) {
   };
 
   return {
-    update(camera, width, height, visible) {
+    update(camera, width, height, visible, vicinity) {
       layer.hidden = list.hidden = !visible;
       if (!visible) {
         if (active) close();
         return [];
       }
+      const nearby=place=>!vicinity||Math.hypot(place.position[0]-vicinity.x,place.position[1]-vicinity.z)<=vicinity.radius;
+      let count=0;
+      for(const entry of entries){entry.item.hidden=!matches(entry.place)||!nearby(entry.place);if(!entry.item.hidden)count++;}
+      total.textContent='目前視野附近 '+count+' 處地標';
+      if(active&&!nearby(active.place))close();
       const occupied = [];
       const ordered = active ? [active, ...markerOrder.filter(item => item !== active)] : markerOrder;
       for (const { place, button } of ordered) {
         temp.set(place.position[0], 7, place.position[1]).project(camera);
         const radius = width < 580 ? 15 : 18;
         const box = { x: (temp.x * .5 + .5) * width, y: (-temp.y * .5 + .5) * height,
-          halfWidth: place.distance === 0 ? 49 : radius, halfHeight: radius };
-        const clipped = !matches(place) || temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .98
+          halfWidth: place.distance === 0 ? 49 : (place.name==='育達高中'||/^7-Eleven/i.test(place.name))?40:radius, halfHeight: radius };
+        const clipped = !matches(place) || !nearby(place) || temp.z < -1 || temp.z > 1 || Math.abs(temp.x) > .98
           || Math.abs(temp.y) > .98 || occupied.some(other => overlaps(box, other));
         button.hidden = clipped;
         if (!clipped) {
