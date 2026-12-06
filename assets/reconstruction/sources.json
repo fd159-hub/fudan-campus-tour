@@ -1,0 +1,29 @@
+{
+  "scope": "學校圍牆內，第一批局部重建",
+  "version": "0.9.24",
+  "textures": [
+    {
+      "file": "honors-reference.jpg",
+      "original": "IMG_2937.JPG",
+      "use": "後壁畫、榮耀台字樣、前臺彩繪",
+      "review": "選用未見人物的正面照片縮圖；不使用有真人的側面照作紋理"
+    },
+    {
+      "file": "elephant-east-reference.jpg",
+      "original": "IMG_2969.JPG",
+      "use": "粉紫側實體輪廓及滑道側邊"
+    },
+    {
+      "file": "elephant-west-reference.jpg",
+      "original": "IMG_2973.JPG",
+      "use": "綠橘側實體輪廓及滑道側邊"
+    }
+  ],
+  "method": "依照片勾勒有厚度的幾何，再將對應照片區域以 UV 座標投影到表面；非自動攝影測量或量測成果。",
+  "knownLimits": [
+    "維持既有地圖定位，實體尺寸仍估算",
+    "未拍攝面保留簡化結構",
+    "縮圖紋理包含攝影當時光影",
+    "整體重建未完成"
+  ]
+}

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildTrackside, elephantArea, tracksideObstacles } from './trackside.js?v=0.9.19';
+import { buildTrackside, elephantArea, tracksideObstacles } from './trackside.js?v=0.9.24';
 
 // Photo-based placements in the existing campus model. Positive Z is south.
 const track = { x: -76, z: -5, straight: 25.5, radius: 17.5 };
