@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { elephantSlide } from './trackside.js?v=0.9.19';
 import { roundaboutView, roundaboutBlocked } from './roundabout.js?v=0.9.15';
 import { gateObstacles, gateView } from './architecture.js?v=0.9.6';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView, stairHeight } from './corridor.js?v=0.9.17';
 import { officeObstacles, officeView } from './office.js?v=0.9.14';
-import { createAvatar } from './avatars.js?v=0.9.17';
-import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.16';
+import { createAvatar } from './avatars.js?v=0.9.19';
+import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.19';
 
 export function createGroundWalk({camera,controls,scene,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');
@@ -25,9 +26,39 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  const models=new Map();
  let model;
  const firstBuilding=config.floorLayouts['B1:1F'].envelope,secondBuilding=config.floorLayouts['B2:1F'].envelope;
- const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,officeObstacles,sportsObstacles(secondBuilding));
+ const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,officeObstacles,sportsObstacles(secondBuilding)).filter(p=>p.id!=='elephant-slide');
  const keys=new Set(),held=new Map();let active=false,saved=null,yaw=0,pitch=-.04,look=null,last=0,blockedAt=-Infinity;
  let thirdPerson=false,stepPhase=0,heading=0,runEnabled=false,motion={mode:"idle"};
+ let slideState='ground',slideProgress=0,slideLane=1,warningUntil=0;
+ function slideHeight(x,z){
+  if(slideState==='ground')return 0;
+  const local=z-elephantSlide.z;
+  if(local < -3.1975)return 0;
+  if(local < -1.08)return Math.min(9,Math.floor((local+3.1975)/.254)+1)*.195-.055-.15;
+  return 1.775-.055-.15;
+ }
+ const groundHeight=(x,z)=>slideState==='ground'?stairHeight(x,z):slideHeight(x,z);
+ function slideMove(x,z,now){
+  const dx=x-elephantSlide.x,dz=z-elephantSlide.z,previous=player.z-elephantSlide.z;
+  if(slideState!=='ground'){
+   if(Math.abs(dx)>.57)return false;
+   if(dz < -3.32){slideState='ground';return true;}
+   if(dz>=1.02){startSlide();return false;}
+   return true;
+  }
+  if(Math.abs(dx)<1.65 && dz>=-3.45 && dz<5.65){
+   if(previous<=-3.1975 && dz< -2.9 && Math.abs(dx)<.57){slideState='climbing';return true;}
+   if(dz>1){warningUntil=now+3000;}
+   return false;
+  }
+  return true;
+ }
+ function startSlide(){
+  if(slideState==='ground'||slideState==='sliding')return;
+  slideLane=player.x<elephantSlide.x?-1:1;slideState='sliding';slideProgress=0;
+  heading=Math.PI;clear();
+ }
+ $('#walk-slide').onclick=startSlide;
  const svgNS='http://www.w3.org/2000/svg';
  const sportsMap=Object.values(sportsAreas).map(area=>area.map);
  sportsMap.push(...basketballConnections(firstBuilding,secondBuilding));
@@ -91,7 +122,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  $('#walk-run').onclick=()=>{runEnabled=!runEnabled;$('#walk-run').setAttribute('aria-pressed',String(runEnabled));};
  perspective.onclick=()=>setPerspective(!thirdPerson);
  character.onchange=selectCharacter;
- function reset(view={x:spawn.x,z:spawn.z,yaw:0}){player.set(view.x,spawn.y,view.z);yaw=heading=view.yaw;pitch=view.pitch??-.04;placeCamera();clear();blockedAt=-Infinity;$('#walk-message').textContent='';}
+ function reset(view={x:spawn.x,z:spawn.z,yaw:0}){slideState='ground';warningUntil=0;$('#walk-slide').hidden=true;player.set(view.x,spawn.y,view.z);yaw=heading=view.yaw;pitch=view.pitch??-.04;placeCamera();clear();blockedAt=-Infinity;$('#walk-message').textContent='';}
  function lookAtSky(direction){
   if(!active){start.click();reset(sportsAreas.track.walk);}
   if(thirdPerson)setPerspective(false);
@@ -102,7 +133,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   placeCamera();
  }
  function stop({restore=true,focus=true}={}){
-  if(!active)return;active=false;avatar.visible=false;clear();panel.hidden=true;document.body.classList.remove('walking','walk-show-labels','walk-show-map');start.setAttribute('aria-expanded','false');
+  if(!active)return;active=false;slideState='ground';avatar.visible=false;clear();panel.hidden=true;document.body.classList.remove('walking','walk-show-labels','walk-show-map');start.setAttribute('aria-expanded','false');
   controls.enabled=saved.enabled;camera.fov=saved.fov;camera.updateProjectionMatrix();
   if(restore){camera.position.copy(saved.position);camera.quaternion.copy(saved.quaternion);controls.target.copy(saved.target);controls.update();}
   onExit({restore});saved=null;if(focus)start.focus({preventScroll:true});
@@ -130,32 +161,42 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  });
  function update(now){
   if(!active)return;const dt=Math.max(0,Math.min((now-last)/1000,.15));last=now;
+  if(slideState==='sliding'){
+   slideProgress=Math.min(1,slideProgress+dt/2.25);
+   const t=slideProgress*slideProgress*(3-2*slideProgress);
+   player.set(elephantSlide.x+slideLane*(.52+t*.04),.015+1.70*(1-t*t*(3-2*t))+1.65,elephantSlide.z+1.05+t*4.13);
+   motion={mode:'slide'};placeCamera(true);$('#walk-slide').hidden=true;
+   $('#walk-message').textContent='坐好扶穩，雙腳朝前。';
+   if(slideProgress===1){player.z=elephantSlide.z+5.8;player.y=1.65;slideState='ground';motion={mode:'idle'};clear();placeCamera();$('#walk-message').textContent='已到出口，請從旁邊繞回階梯。';warningUntil=0;}
+   return;
+  }
   const directions=new Set(held.values());let forward=(keys.has('w')||keys.has('arrowup')||directions.has('forward')?1:0)-(keys.has('s')||keys.has('arrowdown')||directions.has('back')?1:0);
   let strafe=(keys.has('d')||directions.has('right')?1:0)-(keys.has('a')||directions.has('left')?1:0);
   if(keys.has('arrowleft'))yaw+=dt*1.4;if(keys.has('arrowright'))yaw-=dt*1.4;
-  const oldX=player.x,oldZ=player.z,oldHeight=stairHeight(player.x,player.z);
+  const oldX=player.x,oldZ=player.z,oldHeight=groundHeight(player.x,player.z);
   const length=Math.hypot(forward,strafe);if(length){forward/=length;strafe/=length;const distance=dt*(oldHeight>0? .65 : (keys.has('shift')||runEnabled)?3.2:1.5),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*distance,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*distance;
    const steps=Math.max(1,Math.ceil(distance/.12));
    for(let i=0;i<steps;i++){
-    if(!blocked(player.x+dx/steps,player.z))player.x+=dx/steps;else blockedAt=now;
-    if(!blocked(player.x,player.z+dz/steps))player.z+=dz/steps;else blockedAt=now;
+    if(!blocked(player.x+dx/steps,player.z)&&slideMove(player.x+dx/steps,player.z,now))player.x+=dx/steps;else blockedAt=now;
+    if(!blocked(player.x,player.z+dz/steps)&&slideMove(player.x,player.z+dz/steps,now))player.z+=dz/steps;else blockedAt=now;
    }
   }
   const traveled=Math.hypot(player.x-oldX,player.z-oldZ);
   if(traveled>0)heading=Math.atan2(oldX-player.x,oldZ-player.z);
-  const height=stairHeight(player.x,player.z);
+  const height=groundHeight(player.x,player.z);
   player.y += THREE.MathUtils.clamp(1.65+height-player.y,-dt*2,dt*2);
   const onStairs=height>0||oldHeight>0;
-  motion={mode:onStairs ? (Math.cos(heading)>=0?'upstairs':'downstairs') : (keys.has('shift')||runEnabled)?'run':'walk',
+  motion={mode:onStairs ? ((slideState!=='ground'?Math.cos(heading)<0:Math.cos(heading)>=0)?'upstairs':'downstairs') : (keys.has('shift')||runEnabled)?'run':'walk',
    footHeight:(index,z)=>{
     const x=(index===0?-.09:.09);
-    return stairHeight(player.x+Math.cos(heading)*x+Math.sin(heading)*z,player.z-Math.sin(heading)*x+Math.cos(heading)*z)-(player.y-1.65);
+    return groundHeight(player.x+Math.cos(heading)*x+Math.sin(heading)*z,player.z-Math.sin(heading)*x+Math.cos(heading)*z)-(player.y-1.65);
    }};
   stepPhase+=traveled*(onStairs?Math.PI/.26:5.8);
   placeCamera(traveled>0);
-  $('#walk-message').textContent=now-blockedAt<1200?'前方有設施、校舍或步道邊界。':'';
+  $('#walk-slide').hidden=slideState!=='climbing'||player.z-elephantSlide.z< -1.08;
+  $('#walk-message').textContent=now<warningUntil?'請從階梯上去，勿逆向攀爬。':slideState==='climbing'?'沿階梯往上，抵達平台後按「坐好溜下」。':now-blockedAt<1200?'前方有設施、校舍或步道邊界。':'';
   $('#walk-map-position').setAttribute('cx',player.x);$('#walk-map-position').setAttribute('cy',player.z);
   $('#walk-map-heading').setAttribute('x1',player.x);$('#walk-map-heading').setAttribute('y1',player.z);$('#walk-map-heading').setAttribute('x2',player.x-Math.sin(yaw)*9);$('#walk-map-heading').setAttribute('y2',player.z-Math.cos(yaw)*9);
  }
- return {stop,update,blocked,lookAtSky,get active(){return active;},get position(){return player.clone();}};
+ return {stop,update,blocked,lookAtSky,get slideState(){return slideState;},get active(){return active;},get position(){return player.clone();}};
 }

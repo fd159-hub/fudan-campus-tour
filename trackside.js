@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-const slide = { x: -93.2, z: 34.4 };
+export const elephantSlide = { x: -93.2, z: 34.4 };
+const slide = elephantSlide;
 const stage = { x: -54.8, z: 5.5 };
 const slideGround = { x: -96, y: 29.8, width: 4.75, height: 12.3, fill: '#457250' };
 const bleachers = Array.from({ length: 7 }, (_, i) => -37.6 + 10 * i);
@@ -16,13 +17,13 @@ const domes = [[-64.8, -48.7, 1.03, 0x79aec7], [-61.3, -47.6, .74, 0x77a37e]];
 export const elephantArea = {
   name: '象憶流轉童夢園', description: '位於操場西南彎道外側。彩繪大象兩側夾著北面的樓梯，南面是並排的雙道滑面。',
   x: slide.x, z: slide.z + 1, camera: [-77, 17, 43],
-  walk: { x: -85.7, z: 43, yaw: .86, pitch: -.11 }, map: slideGround
+  walk: { x: slide.x, z: slide.z - 4.2, yaw: Math.PI, pitch: -.11 }, map: slideGround
 };
 
 export const tracksideObstacles = [
   ...bleachers.map(z => ({ x: -96.8, z, width: 2.55, depth: 8.75 })),
   ...trees.map(([x, z]) => ({ x, z, width: .5, depth: .5 })),
-  { x: slide.x, z: slide.z + .87, width: 2.55, depth: 8.65 },
+  { id: 'elephant-slide', x: slide.x, z: slide.z + .87, width: 2.55, depth: 8.65 },
   { x: stage.x - .2, z: stage.z, width: 5.2, depth: 8.4 },
   { ...climbing, width: 4.6, depth: 2.4 },
   { ...swing, width: 3.8, depth: 2.1 },

@@ -34,3 +34,7 @@ body.walking{overflow:hidden}
 .walking .walk-pad{bottom:calc(12px + env(safe-area-inset-bottom,0px));right:12px}
 .walking #neighborhood-credit{bottom:0;left:50%;right:auto;transform:translateX(-50%);font-size:8px}
 @media(pointer:fine){.walking .walk-pad{opacity:.45}.walking .walk-pad:hover,.walking .walk-pad:focus-within{opacity:1}}
+
+.walk-toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);margin:0;padding:8px 12px;border-radius:8px;background:#fff8dfed;pointer-events:none;font-size:12px!important;text-align:center}
+#walk-slide{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);pointer-events:auto;white-space:nowrap}
+#walk-slide[hidden]{display:none}
