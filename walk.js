@@ -12,6 +12,13 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  const bounds=walkBounds,spawn=new THREE.Vector3(-7,1.65,34),radius=.42,maxPitch=Math.PI/2-.012;
  const player=spawn.clone(),focus=new THREE.Vector3(),chase=new THREE.Vector3(),offset=new THREE.Vector3();
  const perspective=$('#walk-perspective'),characterField=$('#walk-character-field'),character=$('#walk-character');
+ const menu=$('#walk-menu'),menuToggle=$('#walk-menu-toggle');
+ function setMenu(open){menu.hidden=!open;menuToggle.setAttribute('aria-expanded',String(open));menuToggle.textContent=open?'× 收起選單':'☰ 漫遊選單';}
+ menuToggle.onclick=()=>setMenu(menu.hidden);
+ $('#walk-show-labels').onchange=e=>document.body.classList.toggle('walk-show-labels',e.target.checked);
+ $('#walk-show-map').onchange=e=>document.body.classList.toggle('walk-show-map',e.target.checked);
+ // Selecting a destination returns the view to its unobstructed state.
+ panel.querySelectorAll('.walk-actions button').forEach(button=>button.addEventListener('click',()=>{setMenu(false);menuToggle.focus({preventScroll:true});}));
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const avatar=new THREE.Group();
  avatar.name='walk-avatar';avatar.visible=false;scene.add(avatar);
@@ -95,7 +102,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   placeCamera();
  }
  function stop({restore=true,focus=true}={}){
-  if(!active)return;active=false;avatar.visible=false;clear();panel.hidden=true;document.body.classList.remove('walking');start.setAttribute('aria-expanded','false');
+  if(!active)return;active=false;avatar.visible=false;clear();panel.hidden=true;document.body.classList.remove('walking','walk-show-labels','walk-show-map');start.setAttribute('aria-expanded','false');
   controls.enabled=saved.enabled;camera.fov=saved.fov;camera.updateProjectionMatrix();
   if(restore){camera.position.copy(saved.position);camera.quaternion.copy(saved.quaternion);controls.target.copy(saved.target);controls.update();}
   onExit({restore});saved=null;if(focus)start.focus({preventScroll:true});
@@ -103,6 +110,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  start.onclick=()=>{
   if(active){stop();return;}
   onStart();saved={position:camera.position.clone(),quaternion:camera.quaternion.clone(),target:controls.target.clone(),enabled:controls.enabled,fov:camera.fov};
+  setMenu(false);$('#walk-show-labels').checked=false;$('#walk-show-map').checked=false;
   active=true;controls.enabled=false;camera.fov=68;camera.updateProjectionMatrix();panel.hidden=false;document.body.classList.add('walking');start.setAttribute('aria-expanded','true');reset();last=performance.now();
   $('#walk-exit').focus({preventScroll:true});requestAnimationFrame(()=>{if(innerWidth<=620)document.querySelector('.viewport').scrollIntoView({behavior:'instant',block:'start'});});
  };
