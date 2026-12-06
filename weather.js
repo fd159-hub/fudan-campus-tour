@@ -4,16 +4,53 @@ import { createCloudLayer } from './clouds.js?v=0.9.14';
 
 const latitude = 24.955;
 const longitude = 121.208;
-const refreshMs = 15 * 60_000;
-const cacheKey = 'fudan-campus-weather';
+const refreshMs = 10 * 60_000;
+const cacheKey = 'fudan-campus-weather-cwa-v1';
 const timeFormat = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
-const forecastUrl = new URL('https://api.open-meteo.com/v1/forecast');
-forecastUrl.search = new URLSearchParams({
-  latitude: String(latitude), longitude: String(longitude),
-  current: 'temperature_2m,weather_code,cloud_cover', timezone: 'Asia/Taipei'
-});
+const observationMaxAge = 90 * 60_000;
+const cwaUrl = 'https://www.cwa.gov.tw/Data/js/Observe/County/68.js';
+const cwaStationUrl = 'https://www.cwa.gov.tw/V8/C/W/OBS_Station.html?ID=C0C65';
+
+// Official county observation feed, also loaded as a classic script by CWA's county page.
+// No API key or third-party proxy is needed. Never interpret daily rainfall as current rain.
+export function parseCwaObservation(stations, now = Date.now()) {
+  const station=Object.values(stations || {}).find(value=>value.StationID==='C0C65');
+  if(!station || station.StationStatus!=='1')throw Error('平鎮站暫無觀測');
+  const temperature=Number(station.Temperature?.C?.C);
+  if(!Number.isFinite(temperature)||temperature < -20||temperature>55)throw Error('氣溫缺測');
+  const date=station.Date,time=station.Time;
+  if(!/^\d{2}\/\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time))throw Error('觀測時間缺測');
+  const year=new Date(now+8*3600000).getUTCFullYear();
+  const candidates=[year-1,year,year+1].map(y=>Date.parse(`${y}-${date.replace('/','-')}T${time}:00+08:00`));
+  const observed=candidates.sort((a,b)=>Math.abs(a-now)-Math.abs(b-now))[0];
+  if(!Number.isFinite(observed)||now-observed>observationMaxAge||observed-now>300000)throw Error('觀測已過期');
+  const label=station.Weather?.C || '天氣缺測';
+  let code=0,cloud=25;
+  if(/雷/.test(label)){code=95;cloud=90;}
+  else if(/雪/.test(label)){code=71;cloud=90;}
+  else if(/雨/.test(label)){code=61;cloud=85;}
+  else if(/霧/.test(label)){code=45;cloud=70;}
+  else if(/陰/.test(label)){code=3;cloud=90;}
+  else if(/多雲/.test(label)){code=2;cloud=55;}
+  else if(/晴/.test(label)){code=0;cloud=20;}
+  return {temperature_2m:temperature,weather_code:code,cloud_cover:cloud,
+    condition:label==='-'||label==='X'||/無觀測|故障|調校/.test(label)?'天氣缺測':label,
+    time:new Date(observed).toISOString(),station:'平鎮',provider:'CWA'};
+}
+
+function loadCwaObservation(){
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.async=true;
+  script.src=cwaUrl+'?t='+Math.floor(Date.now()/refreshMs);
+  const cleanup=()=>{clearTimeout(timer);script.remove();};
+  const timer=setTimeout(()=>{cleanup();reject(Error('氣象署連線逾時'));},8000);
+  script.onerror=()=>{cleanup();reject(Error('氣象署暫時無法連線'));};
+  script.onload=()=>{try{resolve(parseCwaObservation(window.ST?.['68']));}catch(error){reject(error);}finally{cleanup();}};
+  document.head.append(script);
+ });
+}
 const nightSky = new THREE.Color(0x25384d);
 const daySky = new THREE.Color(0xdce8f3);
 const greySky = new THREE.Color(0xc8d0d3);
@@ -52,7 +89,8 @@ function conditions(code) {
 
 function isWeather(value) {
   return value && Number.isFinite(value.temperature_2m) && Number.isInteger(value.weather_code)
-    && Number.isFinite(value.cloud_cover) && typeof value.time === 'string';
+    && Number.isFinite(value.cloud_cover) && typeof value.time === 'string' && value.provider === 'CWA'
+    && typeof value.condition === 'string' && Number.isFinite(Date.parse(value.time));
 }
 
 export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
@@ -80,7 +118,7 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
   let nextRequestAt = 0;
   try {
     const cached = JSON.parse(localStorage.getItem(cacheKey));
-    if (isWeather(cached?.weather) && Date.now() - cached.received < 2 * refreshMs) {
+    if (isWeather(cached?.weather) && Date.now() - Date.parse(cached.weather.time) < observationMaxAge && Date.parse(cached.weather.time) <= Date.now()+300000) {
       saved = cached;
       nextRequestAt = cached.received + refreshMs;
     }
@@ -105,12 +143,13 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
   function render() {
     const now = new Date();
     const enabled = toggle.checked;
-    const current = saved && now.getTime() - saved.received < 2 * refreshMs ? saved.weather : null;
+    const current = saved && now.getTime() - Date.parse(saved.weather.time) < observationMaxAge ? saved.weather : null;
     const direction = solarDirection(now);
     const daylight = THREE.MathUtils.smoothstep(direction.y, -.12, .20);
     const cloud = current ? THREE.MathUtils.clamp(current.cloud_cover / 100, 0, 1) : 0;
     clouds.set(cloud, daylight, enabled);
-    const [condition, kind] = current ? conditions(current.weather_code) : ['天氣資料暫無', 'clear'];
+    const [, kind] = current ? conditions(current.weather_code) : ['', 'clear'];
+    const condition = current ? current.condition : '氣象署觀測暫無';
     const lunar = lunarPosition(now, latitude, longitude, direction);
     sky.set(direction, lunar, cloud, kind, daylight);
     updateSkyCard(lunar);
@@ -120,7 +159,9 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
     text.textContent = current ? condition + ' ' + Math.round(current.temperature_2m) + '°C' : condition;
     text.hidden = !enabled;
     source.hidden = !enabled || !current;
-    if (current) source.title = '資料時間 ' + current.time.replace('T', ' ');
+    source.href=cwaStationUrl;
+    source.textContent=current?'氣象署・平鎮站 '+timeFormat.format(new Date(current.time)):'中央氣象署';
+    source.title=current?'平鎮測站觀測時間 '+new Date(current.time).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'；非校園實測。雲量為依天氣現象模擬。':'中央氣象署平鎮站';
     if (!enabled) {
       scene.background.copy(defaultLight.sky);
       sun.position.copy(defaultLight.sunPosition);
@@ -148,19 +189,14 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
     if (inFlight || document.hidden || Date.now() < nextRequestAt) return;
     inFlight = true;
     nextRequestAt = Date.now() + refreshMs;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch(forecastUrl, { signal: controller.signal, credentials: 'omit' });
-      if (!response.ok) throw new Error('Weather data unavailable');
-      const { current } = await response.json();
-      if (!isWeather(current)) throw new Error('Unexpected weather response');
+      const current = await loadCwaObservation();
       saved = { weather: current, received: Date.now() };
       try { localStorage.setItem(cacheKey, JSON.stringify(saved)); } catch {}
     } catch {
       // Keep the previous recent reading if available. The local solar clock still runs.
     } finally {
-      clearTimeout(timeout);
+
       inFlight = false;
       render();
     }

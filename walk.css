@@ -44,3 +44,5 @@ body.walking{overflow:hidden}
 .walking.walk-idle #walk-panel,.walking.walk-idle #campus-weather,.walking.walk-idle #labels-layer,.walking.walk-idle #neighborhood-credit{opacity:0;visibility:hidden;pointer-events:none}
 .walking.walk-idle .viewport,.walking.walk-idle .viewport canvas{cursor:none}
 @media(prefers-reduced-motion:reduce){.walking #walk-panel,.walking #campus-weather,.walking #labels-layer,.walking #neighborhood-credit{transition:none}}
+
+.walking #weather-source{display:block;font-size:8px}

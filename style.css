@@ -23,3 +23,50 @@
 .place-icon[data-kind=school]{background:#cde5d6;color:#234f3f}.place-icon[data-kind=bicycle],.place-icon[data-kind=bus]{background:#e3eaf6}.place-icon[data-kind=market],.place-icon[data-kind=landmark]{background:#eee0d6}.campus-place{display:flex;gap:4px;width:max-content;padding:0 8px 0 3px;border-radius:18px;background:var(--green);color:#fff;font-size:11px;font-weight:750;white-space:nowrap}.campus-place[hidden]{display:none}
 
 .landscape-dialog{width:min(960px,94vw);max-height:88dvh;padding:22px;border:1px solid #c5d4bd;border-radius:14px;background:#f7f8ef;color:#284b39}.landscape-dialog::backdrop{background:#172d2599}.landscape-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.landscape-heading h2{margin:0}.landscape-dialog label{display:block;margin:16px 0}.landscape-dialog input{padding:9px;max-width:100%;border:1px solid #c5d4bd;border-radius:6px}.landscape-map{display:block;width:100%;height:auto;margin-top:12px}.landscape-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:14px}.landscape-cards article{background:white;padding:16px;border:1px solid #dce4d7;border-radius:10px}.landscape-cards h3{margin:0 0 10px;font-size:16px}.landscape-cards p{font-size:13px;line-height:1.8}.landscape-video{display:flex;align-items:center;gap:12px;color:#286346;margin:12px 0}.landscape-video img{object-fit:contain;background:white}.landscape-pending{color:#687868}.landscape-dialog details{margin:14px 0}.landscape-dialog summary{cursor:pointer}
+
+/* The aerial campus is the home page; functions live in one optional drawer. */
+html{scrollbar-gutter:stable}
+body:not(.walking) header{height:68px;padding:0 24px;gap:16px}
+body:not(.walking) main{display:block;position:relative;height:calc(100dvh - 68px)}
+body:not(.walking) .viewport{width:100%;height:100%;min-height:0}
+.home-tools{position:absolute;top:16px;left:18px;z-index:6;display:flex;gap:6px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:12px;background:#fffffff2;box-shadow:0 3px 16px #213c3510}
+.home-tools>button{border:0;background:none;color:var(--green);border-radius:7px;padding:10px 12px;min-height:40px;white-space:nowrap;font-size:12px;margin:0;float:none;width:auto}
+.home-tools>button[aria-expanded=true]{background:#e4efbc;font-weight:600}
+.home-tools #walk-start{background:var(--green);color:white;display:block}
+.home-tools #walk-start span{display:none}
+.home-drawer{position:absolute;top:84px;left:18px;width:320px;max-width:calc(100% - 36px);height:auto!important;max-height:calc(100% - 104px);padding:24px;overflow:auto;overscroll-behavior:contain;z-index:6;box-shadow:0 10px 32px #213c3520;border:1px solid var(--line)!important;border-radius:16px;background:#fffffff7}
+.home-drawer[hidden],.home-drawer section[hidden]{display:none!important}
+.home-drawer h2{display:block;font-size:17px;margin:4px 0 18px}
+.drawer-close{position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;background:none;color:var(--green);font-size:22px}
+.home-drawer nav{display:grid;overflow:visible}
+.home-drawer .building-button{width:100%}
+.home-drawer .secondary{float:none;width:100%;margin-top:8px}
+.home-drawer .toggle{display:flex;margin:14px 0}
+.home-drawer .stats{margin:16px 0;padding:12px 0}
+.home-drawer #room-list{display:grid;grid-template-columns:1fr;max-height:32dvh;overflow:auto}
+.home-drawer .eyebrow,.home-drawer .confirmed h3{display:none}
+.home-settings,.home-drawer .confirmed{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.home-drawer summary{cursor:pointer;font-size:12px;color:var(--green);padding:8px 0}
+body:not(.walking) .view-chip{top:auto;bottom:58px;left:18px}
+body:not(.walking) .campus-weather{top:auto;bottom:35px;left:auto;right:18px}
+body:not(.walking) .model-note{bottom:12px;right:18px}
+body:not(.walking) .north{top:22px;right:18px}
+body:not(.walking) .hint{left:18px;bottom:12px}
+.walking .home-tools{display:none}
+@media(max-width:620px){
+ body:not(.walking) header{height:62px;padding:0 12px;gap:8px}
+ body:not(.walking) main{height:calc(100dvh - 62px)}
+ .brand{font-size:15px;letter-spacing:1px}.brand small{font-size:8px}
+ .home-tools{left:10px;right:10px;top:10px;gap:2px;padding:4px;justify-content:space-between}
+ .home-tools>button{padding:8px 6px;font-size:11px}
+ .home-drawer{left:10px;top:68px;width:320px;max-width:calc(100% - 20px);max-height:calc(100% - 80px);padding:20px}
+ body:not(.walking) .north{top:75px;right:12px}
+ body:not(.walking) .view-chip{bottom:108px;left:12px;padding:6px 8px;font-size:10px}
+ body:not(.walking) .hint{bottom:12px;left:12px;font-size:9px;max-width:175px}
+ body:not(.walking) .hint span{display:none}
+ body:not(.walking) .campus-weather{bottom:34px;right:12px;font-size:9px;max-width:calc(100% - 24px)}
+ body:not(.walking) .model-note{font-size:8px}
+}
+
+.weather-note{font-size:11px;color:var(--muted);line-height:1.7}
+body.touring:not(.walking) .campus-weather{bottom:auto;top:88px}

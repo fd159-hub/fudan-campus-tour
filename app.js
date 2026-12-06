@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { initLandscapes } from './landscapes.js?v=0.9.20';
+import { initLandscapes } from './landscapes.js?v=0.9.21';
 import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabels } from './neighborhood.js?v=0.9.10';
-import { startCampusWeather } from './weather.js?v=0.9.14';
+import { startCampusWeather } from './weather.js?v=0.9.21';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createGuidedTour } from './tour.js?v=0.9.20';
-import { createGroundWalk } from './walk.js?v=0.9.20';
+import { createGuidedTour } from './tour.js?v=0.9.21';
+import { createGroundWalk } from './walk.js?v=0.9.21';
 import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.15';
 import { buildCampusPerimeter } from './perimeter.js';
-import { buildFirstFloorCorridor } from './corridor.js?v=0.9.20';
+import { buildFirstFloorCorridor } from './corridor.js?v=0.9.21';
 import { buildOffice, officeFootprint } from './office.js?v=0.9.14';
-import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.20';
+import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.21';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -30,7 +30,7 @@ function box(w,h,d,x,y,z,material=white,parent=scene){const m=new THREE.Mesh(new
 function outline(mesh){const l=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),edgeMaterial);mesh.add(l);}
 function floorY(f){return f==='B1'?-config.basementHeight:(Number(f[0])-1)*config.floorHeight;}
 function animateTo(position,target){if(matchMedia('(prefers-reduced-motion: reduce)').matches){transition=null;camera.position.copy(position);controls.target.copy(target);controls.update();return;}transition={from:camera.position.clone(),to:position.clone(),old:controls.target.clone(),target:target.clone(),start:performance.now()};}
-function home(top=false){neighborhoodOverview=false;const center=new THREE.Vector3(-16,0,8);animateTo(new THREE.Vector3(top?-16:-150,top?230:170,top?8.1:220),center);$('#view-name').textContent=top?'全校俯視':'全校鳥瞰';}
+function home(top=false){neighborhoodOverview=false;const center=new THREE.Vector3(-16,0,8);const position=new THREE.Vector3(top?-16:-150,top?230:170,top?8.1:220);position.sub(center).multiplyScalar(Math.max(.82,1/camera.aspect)).add(center);animateTo(position,center);$('#view-name').textContent=top?'全校俯視':'全校鳥瞰';}
 function focusBuilding(id){const b=config.buildings.find(b=>b.id===id);const y=state.floor==='B1'?-1:6;animateTo(new THREE.Vector3(b.x-40,60,b.z+60),new THREE.Vector3(b.x,y,b.z));}
 function focusRoom(room, offset){
  const mesh=roomMeshes.find(m=>m.userData.room===room.id);
@@ -176,6 +176,32 @@ function renderRooms(){
  for(const r of list){const button=document.createElement('button');button.className='room'+(state.room===r.id?' active':'');const title=document.createElement('b');title.textContent=r.displayName;const sub=document.createElement('small');sub.textContent=`${r.building} · ${r.floor}${r.code?' · '+r.code:' · 無編碼'}`;button.append(title,sub);const note=roomNote(r);if(note){const e=document.createElement('em');e.textContent=note;button.append(e);}button.addEventListener('click',()=>{leaveWalkForNavigation();tour?.stop({restore:false,focus:false});focusRoom(r,[-16,25,27]);});container.append(button);}
 }
 function initUI(){
+ const panelButtons=[...document.querySelectorAll('[data-home-panel]')];
+ let openPanel=null;
+ function closeHomePanels(restoreFocus=false){
+  const previous=panelButtons.find(button=>button.dataset.homePanel===openPanel);
+  openPanel=null;
+  document.querySelectorAll('.home-drawer').forEach(panel=>panel.hidden=true);
+  panelButtons.forEach(button=>button.setAttribute('aria-expanded','false'));
+  if(restoreFocus)previous?.focus({preventScroll:true});
+ }
+ for(const button of panelButtons)button.onclick=()=>{
+  const name=button.dataset.homePanel,closing=openPanel===name;
+  closeHomePanels();if(closing)return;
+  openPanel=name;button.setAttribute('aria-expanded','true');
+  $('#home-directory').hidden=name!=='search';$('#home-navigation').hidden=name==='search';
+  $('#home-explore').hidden=name!=='explore';$('#home-buildings').hidden=name!=='buildings';
+  if(name==='search')$('#search').focus({preventScroll:true});
+ };
+ document.querySelectorAll('.drawer-close').forEach(button=>button.onclick=()=>closeHomePanels(true));
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&openPanel){event.preventDefault();event.stopImmediatePropagation();closeHomePanels(true);}
+ },true);
+ $('#scene').addEventListener('pointerdown',()=>closeHomePanels());
+ document.addEventListener('click',event=>{
+  if(event.target.closest('#walk-start,#tour-start,#home,#top,.sports-nav a,#neighborhood-open,#landscapes-open,.room'))closeHomePanels();
+ });
+
  $('#neighborhood-open').onclick=()=>openNeighborhood();
  $('#neighborhood-visible').onchange=syncNeighborhood;
  for(const link of document.querySelectorAll('[data-sports-area]'))link.addEventListener('click',event=>{
@@ -230,13 +256,13 @@ function frame(){
 }
 async function start(){
  const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.10').then(response=>response.ok?response.json():null).catch(()=>null);
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.20')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.21')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,4200);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);
  controls=new OrbitControls(camera,renderer.domElement);controls.target.set(-16,0,8);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=12;controls.maxDistance=3200;controls.addEventListener('start',()=>transition=null);
  const hemisphere=new THREE.HemisphereLight(0xffffff,0x9aaa86,2.6);scene.add(hemisphere);const sun=new THREE.DirectionalLight(0xfff9e7,3);sun.position.set(-60,100,40);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-130,right:130,top:100,bottom:-100,near:1,far:300});sun.shadow.bias=-.001;scene.add(sun);
- createSite();scene.userData.ground=scene.children.find(o=>o.isMesh);initUI();resize();new ResizeObserver(resize).observe($('#scene'));
+ createSite();scene.userData.ground=scene.children.find(o=>o.isMesh);initUI();resize();home();new ResizeObserver(resize).observe($('#scene'));
  renderer.domElement.addEventListener('pointerdown',e=>dragStart=[e.clientX,e.clientY]);
  renderer.domElement.addEventListener('pointerup',e=>{if(walk?.active)return;if(!dragStart||Math.hypot(e.clientX-dragStart[0],e.clientY-dragStart[1])>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickable.filter(m=>m.parent.visible&&m.parent.parent.visible),false)[0];if(hit){tour?.stop({restore:false,focus:false});state.building=hit.object.userData.building;state.room=hit.object.userData.room||null;update();}});
  neighborhoodData=await neighborhoodRequest;
