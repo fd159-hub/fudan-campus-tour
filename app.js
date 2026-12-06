@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { initLandscapes } from './landscapes.js?v=0.9.19';
+import { initLandscapes } from './landscapes.js?v=0.9.20';
 import { buildNeighborhood, createNeighborhoodPlaces, createNeighborhoodRoadLabels } from './neighborhood.js?v=0.9.10';
 import { startCampusWeather } from './weather.js?v=0.9.14';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createGuidedTour } from './tour.js?v=0.9.19';
-import { createGroundWalk } from './walk.js?v=0.9.19';
+import { createGuidedTour } from './tour.js?v=0.9.20';
+import { createGroundWalk } from './walk.js?v=0.9.20';
 import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.15';
 import { buildCampusPerimeter } from './perimeter.js';
-import { buildFirstFloorCorridor } from './corridor.js?v=0.9.19';
+import { buildFirstFloorCorridor } from './corridor.js?v=0.9.20';
 import { buildOffice, officeFootprint } from './office.js?v=0.9.14';
-import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.19';
+import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.20';
 
 const $=s=>document.querySelector(s);
 const state={building:null,floor:'all',room:null};
@@ -230,7 +230,7 @@ function frame(){
 }
 async function start(){
  const neighborhoodRequest=fetch('./data/neighborhood-osm.json?v=0.9.10').then(response=>response.ok?response.json():null).catch(()=>null);
- const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.19')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
+ const responses=await Promise.all([fetch('./data/spaces.json'),fetch('./data/model-config.json?v=0.9.20')]);if(responses.some(r=>!r.ok))throw Error('無法載入空間資料');[data,config]=await Promise.all(responses.map(r=>r.json()));
  scene=new THREE.Scene();scene.background=new THREE.Color(0xe9eee5);
  camera=new THREE.PerspectiveCamera(42,1,.1,4200);camera.position.set(-150,170,220);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;$('#scene').append(renderer.domElement);

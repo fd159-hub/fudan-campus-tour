@@ -29,6 +29,22 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,officeObstacles,sportsObstacles(secondBuilding)).filter(p=>p.id!=='elephant-slide');
  const keys=new Set(),held=new Map();let active=false,saved=null,yaw=0,pitch=-.04,look=null,last=0,blockedAt=-Infinity;
  let thirdPerson=false,stepPhase=0,heading=0,runEnabled=false,motion={mode:"idle"};
+ // Wake on input, not on rendering or weather updates.
+ let idleTimer;
+ function wakeInterface(){
+  clearTimeout(idleTimer);
+  document.body.classList.remove('walk-idle');
+  if(active)idleTimer=setTimeout(hideIdleInterface,5000);
+ }
+ function hideIdleInterface(){
+  if(!active)return;
+  if(keys.size||held.size||look||slideState==='sliding'){wakeInterface();return;}
+  document.body.classList.add('walk-idle');
+ }
+ for(const event of ['pointermove','pointerdown','pointerup','pointercancel','keydown','keyup','wheel','focusin']){
+  window.addEventListener(event,()=>{if(active)wakeInterface();},{capture:true,passive:true});
+ }
+ document.addEventListener('visibilitychange',()=>{if(active)wakeInterface();});
  let slideState='ground',slideProgress=0,slideLane=1,warningUntil=0;
  function slideHeight(x,z){
   if(slideState==='ground')return 0;
@@ -133,7 +149,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   placeCamera();
  }
  function stop({restore=true,focus=true}={}){
-  if(!active)return;active=false;slideState='ground';avatar.visible=false;clear();panel.hidden=true;document.body.classList.remove('walking','walk-show-labels','walk-show-map');start.setAttribute('aria-expanded','false');
+  if(!active)return;active=false;slideState='ground';avatar.visible=false;clear();panel.hidden=true;clearTimeout(idleTimer);document.body.classList.remove('walking','walk-show-labels','walk-show-map','walk-idle');start.setAttribute('aria-expanded','false');
   controls.enabled=saved.enabled;camera.fov=saved.fov;camera.updateProjectionMatrix();
   if(restore){camera.position.copy(saved.position);camera.quaternion.copy(saved.quaternion);controls.target.copy(saved.target);controls.update();}
   onExit({restore});saved=null;if(focus)start.focus({preventScroll:true});
@@ -142,7 +158,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   if(active){stop();return;}
   onStart();saved={position:camera.position.clone(),quaternion:camera.quaternion.clone(),target:controls.target.clone(),enabled:controls.enabled,fov:camera.fov};
   setMenu(false);$('#walk-show-labels').checked=false;$('#walk-show-map').checked=false;
-  active=true;controls.enabled=false;camera.fov=68;camera.updateProjectionMatrix();panel.hidden=false;document.body.classList.add('walking');start.setAttribute('aria-expanded','true');reset();last=performance.now();
+  active=true;controls.enabled=false;camera.fov=68;camera.updateProjectionMatrix();panel.hidden=false;document.body.classList.add('walking');start.setAttribute('aria-expanded','true');reset();last=performance.now();wakeInterface();
   $('#walk-exit').focus({preventScroll:true});requestAnimationFrame(()=>{if(innerWidth<=620)document.querySelector('.viewport').scrollIntoView({behavior:'instant',block:'start'});});
  };
  $('#walk-exit').onclick=()=>stop();$('#walk-reset').onclick=()=>reset();$('#walk-gate').onclick=()=>reset(gateView);
