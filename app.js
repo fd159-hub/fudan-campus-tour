@@ -7,7 +7,7 @@ import { createGuidedTour } from './tour.js?v=0.9.17';
 import { createGroundWalk } from './walk.js?v=0.9.17';
 import { buildFirstBuildingFront, buildSchoolGate, buildSecondBuildingCourtSide } from './architecture.js?v=0.9.15';
 import { buildCampusPerimeter } from './perimeter.js';
-import { buildFirstFloorCorridor } from './corridor.js?v=0.9.14';
+import { buildFirstFloorCorridor } from './corridor.js?v=0.9.17';
 import { buildOffice, officeFootprint } from './office.js?v=0.9.14';
 import { buildSportsGrounds, sportsAreas } from './sports.js?v=0.9.17';
 

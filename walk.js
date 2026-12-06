@@ -121,7 +121,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>{held.delete(e.pointerId);button.classList.remove('pressed');});
  });
  function update(now){
-  if(!active)return;const dt=Math.min((now-last)/1000,.15);last=now;
+  if(!active)return;const dt=Math.max(0,Math.min((now-last)/1000,.15));last=now;
   const directions=new Set(held.values());let forward=(keys.has('w')||keys.has('arrowup')||directions.has('forward')?1:0)-(keys.has('s')||keys.has('arrowdown')||directions.has('back')?1:0);
   let strafe=(keys.has('d')||directions.has('right')?1:0)-(keys.has('a')||directions.has('left')?1:0);
   if(keys.has('arrowleft'))yaw+=dt*1.4;if(keys.has('arrowright'))yaw-=dt*1.4;
