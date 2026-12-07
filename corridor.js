@@ -10,6 +10,23 @@ const front = 12.877;
 const railDepth = 0.16;
 export const corridorView = { x: hall, z: 15.7, yaw: 0, pitch: 0.025 };
 
+// Facing north from the roundabout: two broad treads on the left, a continuous ramp on the right.
+const entry = { left:hall-3.84, split:hall+2.10, right:hall+3.84, landing:front+.96,
+  toe:front+2.18, lower:-.06, upper:.14, count:2 };
+function entranceProgress(z){
+  return THREE.MathUtils.clamp((entry.toe-z)/(entry.toe-entry.landing),0,1);
+}
+export function onEntrySteps(x,z){
+  return x>=entry.left && x<entry.split && z>entry.landing && z<=entry.toe;
+}
+export function corridorGroundHeight(x,z){
+  if(x>=workEdge && x<=east && z>=0 && z<=front)return entry.upper+stairHeight(x,z);
+  if(x<entry.left || x>entry.right || z<front || z>entry.toe+.85)return 0;
+  const progress=entranceProgress(z);
+  const fraction=onEntrySteps(x,z)?Math.min(entry.count,Math.floor(progress*entry.count)+1)/entry.count:progress;
+  return THREE.MathUtils.lerp(entry.lower,entry.upper,fraction);
+}
+
 function region(x1, x2, z1, z2) {
   return { x: (x1 + x2) / 2, z: (z1 + z2) / 2, width: x2 - x1, depth: z2 - z1 };
 }
@@ -80,6 +97,29 @@ export function buildFirstFloorCorridor(parent) {
     group.add(mesh);
     return mesh;
   }
+  const approach=new THREE.Group();approach.name='hall-entrance-approach';group.add(approach);
+  const stone=finish(0xc5bca6), face=finish(0xb4a991), landingMat=finish(0xc1bfb2);
+  function approachBox(name,x1,x2,z1,z2,top,material){
+    const mesh=new THREE.Mesh(unit,material);
+    mesh.scale.set(x2-x1,top+.25,z2-z1);
+    mesh.position.set((x1+x2)/2,(top-.25)/2,(z1+z2)/2);
+    mesh.receiveShadow=true;mesh.name=name;approach.add(mesh);
+  }
+  approachBox('hall-entry-apron',entry.left,entry.right,entry.toe,entry.toe+.85,entry.lower,finish(0xa47663));
+  approachBox('hall-entry-landing',entry.left,entry.right,front,entry.landing,entry.upper,landingMat);
+  const run=entry.toe-entry.landing;
+  for(let i=0;i<entry.count;i++){
+    const end=entry.toe-i*run/entry.count;
+    const top=THREE.MathUtils.lerp(entry.lower,entry.upper,(i+1)/entry.count);
+    approachBox('hall-entry-tread',entry.left,entry.split,end-run/entry.count,end,top,stone);
+    approachBox('hall-entry-riser',entry.left,entry.split,end,end+.008,top-.01,face);
+  }
+  const profile=new THREE.Shape();
+  profile.moveTo(0,-.25);profile.lineTo(run,-.25);profile.lineTo(run,entry.upper);profile.lineTo(0,entry.lower);profile.closePath();
+  const ramp=new THREE.Mesh(new THREE.ExtrudeGeometry(profile,{depth:entry.right-entry.split,bevelEnabled:false}),finish(0xd7c6a0));
+  ramp.rotation.y=Math.PI/2;ramp.position.set(entry.split,0,entry.toe);
+  ramp.name='hall-entry-ramp';ramp.receiveShadow=true;approach.add(ramp);
+
   const floorGeometry = new THREE.PlaneGeometry(east - workEdge, front);
   const uv = floorGeometry.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 70, uv.getY(i) * 13);

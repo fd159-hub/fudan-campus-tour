@@ -89,9 +89,10 @@ function buildDancers(parent){
   const foliage=texture('gate-foliage.jpg');foliage.wrapS=foliage.wrapT=THREE.RepeatWrapping;foliage.repeat.set(7,3);
   box(figures,-23.48,1.04,45.70,6.19,1.67,.10,new THREE.MeshStandardMaterial({map:foliage}));
   box(figures,-23.48,.22,45.70,6.22,.44,.33,0xb1ab98);
-  for(let i=0;i<6;i++){
+  // IMG_3027 shows all five figures together, with a gap at the left end of the hedge.
+  for(const center of [-25.32,-24.17,-23.02,-21.98,-21.06]){
     const dancer=new THREE.Mesh(geo,[face,finish(0x9b8275)]);
-    dancer.position.set(-26.30+i*1.04,.42,45.78);dancer.scale.set(.86,1.74,1);figures.add(dancer);
+    dancer.name='gate-dancer';dancer.position.set(center-.43,.42,45.78);dancer.scale.set(.86,1.74,1);figures.add(dancer);
   }
 }
 export function buildEntryDetails(parent){

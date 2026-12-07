@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { elephantSlide } from './trackside.js?v=0.9.24';
 import { roundaboutView, roundaboutBlocked } from './roundabout.js?v=0.9.25';
-import { gateObstacles } from './architecture.js?v=0.9.26';
+import { gateObstacles } from './architecture.js?v=0.9.27';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
-import { corridorObstacles, corridorView, stairHeight } from './corridor.js?v=0.9.17';
+import { corridorObstacles, corridorView, stairHeight, corridorGroundHeight, onEntrySteps } from './corridor.js?v=0.9.27';
 import { officeObstacles, officeView } from './office.js?v=0.9.14';
 import { createAvatar } from './avatars.js?v=0.9.26';
 import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.25';
 
-import {seats,seatContains,entryObstacles,entranceView,guardView,gateDetailView} from './entry.js?v=0.9.26';
+import {seats,seatContains,entryObstacles,entranceView,guardView,gateDetailView} from './entry.js?v=0.9.27';
 
 export function createGroundWalk({camera,controls,scene,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');
@@ -56,7 +56,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   if(local < elephantSlide.platformStart)return Math.min(elephantSlide.steps,Math.floor((local-elephantSlide.stairStart)/elephantSlide.tread)+1)*elephantSlide.rise-.055-.15;
   return 1.775-.055-.15;
  }
- const groundHeight=(x,z)=>slideState==='ground'?stairHeight(x,z):slideHeight(x,z);
+ const groundHeight=(x,z)=>slideState==='ground'?corridorGroundHeight(x,z):slideHeight(x,z);
  function slideMove(x,z,now){
   const dx=x-elephantSlide.x,dz=z-elephantSlide.z,previous=player.z-elephantSlide.z;
   if(slideState!=='ground'){
@@ -127,7 +127,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   camera.lookAt(focus);
   avatar.visible=Boolean(model);
   const animate=moving&&!reducedMotion.matches;
-  avatar.position.set(player.x,seated ? .06 : player.y-1.50,player.z);
+  avatar.position.set(player.x,seated ? .06 : player.y-(corridorGroundHeight(player.x,player.z)!==0 ? 1.65 : 1.50),player.z);
   avatar.rotation.y=heading;
   model?.userData.pose(stepPhase,animate,motion);
  }
@@ -225,8 +225,8 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   const directions=new Set(held.values());let forward=(keys.has('w')||keys.has('arrowup')||directions.has('forward')?1:0)-(keys.has('s')||keys.has('arrowdown')||directions.has('back')?1:0);
   let strafe=(keys.has('d')||directions.has('right')?1:0)-(keys.has('a')||directions.has('left')?1:0);
   if(keys.has('arrowleft'))yaw+=dt*1.4;if(keys.has('arrowright'))yaw-=dt*1.4;
-  const oldX=player.x,oldZ=player.z,oldHeight=groundHeight(player.x,player.z);
-  const length=Math.hypot(forward,strafe);if(length){forward/=length;strafe/=length;const distance=dt*(oldHeight>0? .65 : (keys.has('shift')||runEnabled)?3.2:1.5),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*distance,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*distance;
+  const oldX=player.x,oldZ=player.z;
+  const length=Math.hypot(forward,strafe);if(length){forward/=length;strafe/=length;const distance=dt*((slideState!=='ground'||stairHeight(oldX,oldZ)>0||onEntrySteps(oldX,oldZ))? .65 : (keys.has('shift')||runEnabled)?3.2:1.5),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*distance,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*distance;
    const steps=Math.max(1,Math.ceil(distance/.12));
    for(let i=0;i<steps;i++){
     if(!blocked(player.x+dx/steps,player.z)&&slideMove(player.x+dx/steps,player.z,now))player.x+=dx/steps;else blockedAt=now;
@@ -237,7 +237,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   if(traveled>0)heading=Math.atan2(oldX-player.x,oldZ-player.z);
   const height=groundHeight(player.x,player.z);
   player.y += THREE.MathUtils.clamp(1.65+height-player.y,-dt*2,dt*2);
-  const onStairs=height>0||oldHeight>0;
+  const onStairs=slideState!=='ground'||stairHeight(player.x,player.z)>0||onEntrySteps(player.x,player.z)||onEntrySteps(oldX,oldZ);
   motion={mode:onStairs ? ((slideState!=='ground'?Math.cos(heading)<0:Math.cos(heading)>=0)?'upstairs':'downstairs') : (keys.has('shift')||runEnabled)?'run':'walk',
    footHeight:(index,z)=>{
     const x=(index===0?-.09:.09);
