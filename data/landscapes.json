@@ -18,7 +18,7 @@
   {
     "id": 3,
     "name": "陽光圓環展風采",
-    "description": "走進彩色放射鋪面與綠意環繞的校園圓環。",
+    "description": "從大門走向中廊，彩色放射鋪面圍著花台。朝向大門的金色坐像就在樹叢前方。",
     "video": "https://youtu.be/qhfRn7Cw1gU",
     "qr": "assets/landscapes/qr-3.png",
     "walk": "roundabout"
@@ -82,7 +82,7 @@
   {
     "id": 11,
     "name": "飛耀羚羊競速場",
-    "description": "沿著操場跑道奔跑，感受運動的樂趣。",
+    "description": "沿紅色跑道繞行操場，藍色排水帶圈住綠色內場。中央全場的中圈是復旦國小校徽，兩側各有一座半場。",
     "video": "https://youtu.be/guTGhzjYPmo",
     "qr": "assets/landscapes/qr-11.png",
     "walk": "track"

@@ -8,7 +8,7 @@ const colors = { track: 0xb74735, green: 0x629854, blue: 0x2759b0, red: 0xb84935
 
 export const sportsAreas = {
   track: {
-    name: '操場與綜合球場', description: '沿跑道可看見榮譽台、西側階梯看台與北側攀爬架。中央全場中圈是復旦國小校徽。',
+    name: '飛耀羚羊競速場（操場）', description: '沿跑道可看見榮耀臺、西側階梯看台與北側攀爬架。中央全場中圈是復旦國小校徽。',
     x: track.x, z: track.z,
     labelX: track.x - 15,
     camera: [-23, 94, 23], walk: { x: -64.22, z: 30.38, yaw: -.70, pitch: -.03 },
@@ -122,6 +122,7 @@ export function buildSportsGrounds(scene, firstBuilding, secondBuilding) {
     for (let i = 0; i < points.length - (closed ? 0 : 1); i++) {
       const [x, z] = points[i], [nextX, nextZ] = points[(i + 1) % points.length];
       const length = Math.hypot(nextX - x, nextZ - z);
+      if (length < 1e-6) continue;
       const dx = (nextZ - z) / length * width / 2, dz = (x - nextX) / length * width / 2;
       vertices.push(x + dx, y, z + dz, x - dx, y, z - dz, nextX - dx, y, nextZ - dz,
         x + dx, y, z + dz, nextX - dx, y, nextZ - dz, nextX + dx, y, nextZ + dz);
@@ -135,16 +136,49 @@ export function buildSportsGrounds(scene, firstBuilding, secondBuilding) {
     return object;
   }
 
-  surface(capsule(track.radius), -.12, colors.track);
+  const rubber = new THREE.TextureLoader().load(new URL('./assets/reconstruction/track-rubber.jpg', import.meta.url).href);
+  rubber.colorSpace = THREE.SRGBColorSpace;
+  rubber.wrapS = rubber.wrapT = THREE.RepeatWrapping;
+  rubber.repeat.set(3,3);
+  rubber.anisotropy = 4;
+  const runningSurface = surface(capsule(track.radius), -.12, colors.track);
+  runningSurface.name = 'track-rubber-surface';
+  runningSurface.material.map = rubber;
+  runningSurface.material.color.setHex(0xffffff);
   surface(capsule(13.15), -.095, 0x325e91);
   surface(capsule(12.85), -.075, colors.green);
+  // Follow the inner kerb continuously through both curves and both straights.
+  const drain = capsule(13);
+  let travel = 0, nextSlot = .3, slot = 0;
+  for (let i=0;i<drain.length;i++){
+    const [x,z]=drain[i], [nx,nz]=drain[(i+1)%drain.length];
+    const span=Math.hypot(nx-x,nz-z), tx=(nx-x)/span,tz=(nz-z)/span;
+    while(nextSlot < travel+span){
+      const along=nextSlot-travel, px=x+along*tx,pz=z+along*tz;
+      const grate=slot%6===0, half=grate?.22:.045;
+      paint([[px-half*tx,pz-half*tz],[px+half*tx,pz+half*tz]],{name:'track-drain-openings',color:0x333f49,width:grate?.19:.07,y:-.082});
+      if(grate){
+        for(const gap of [-.12,0,.12]) paint([[px+gap*tx-.09*tz,pz+gap*tz+.09*tx],[px+gap*tx+.09*tz,pz+gap*tz-.09*tx]],
+          {color:0x939997,width:.026,y:-.079});
+      }
+      slot++;nextSlot+=.86;
+    }
+    travel+=span;
+  }
+  paint(capsule(11.85),{closed:true,width:.065,y:-.054});
   surface(rectangle(-60.7, 0, 4.05, 87), -.13, colors.track);
   for (let lane = 0; lane <= 5; lane++) {
     const radius = 13.3 + lane * .83;
     paint(capsule(radius), { closed: true, y: -.075 });
     const x = track.x + radius;
     paint([[x, -43.5], [x, -30.5]], { y: -.075 });
-    paint([[x, 20.5], [x, 43.5]], { y: -.075 });
+    const crossing = Math.sqrt(track.radius**2-radius**2);
+    const bendStart = track.z+track.straight;
+    for(let offset=0;offset<crossing;offset+=1.18){
+      paint([[x,bendStart+offset],[x,bendStart+Math.min(offset+.65,crossing)]],{y:-.073});
+    }
+    paint([[x,bendStart+crossing],[x,43.5]],{y:-.075});
+    if(lane<5) paint([[x,29.3],[x+.83,29.3]],{color:colors.yellow,width:.075,y:-.068});
     if (lane < 5) {
       const angle = -.2 - lane * .079;
       const stagger = [radius, radius + .83].map(r => [

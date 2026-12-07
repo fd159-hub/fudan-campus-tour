@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { elephantSlide } from './trackside.js?v=0.9.24';
-import { roundaboutView, roundaboutBlocked } from './roundabout.js?v=0.9.15';
-import { gateObstacles, gateView } from './architecture.js?v=0.9.6';
+import { roundaboutView, roundaboutBlocked } from './roundabout.js?v=0.9.25';
+import { gateObstacles, gateView } from './architecture.js?v=0.9.25';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView, stairHeight } from './corridor.js?v=0.9.17';
 import { officeObstacles, officeView } from './office.js?v=0.9.14';
 import { createAvatar } from './avatars.js?v=0.9.19';
-import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.24';
+import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.25';
 
 export function createGroundWalk({camera,controls,scene,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');

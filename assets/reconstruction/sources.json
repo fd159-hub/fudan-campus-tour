@@ -1,6 +1,6 @@
 {
-  "scope": "學校圍牆內，第一批局部重建",
-  "version": "0.9.24",
+  "scope": "校園圍牆內第一、二批實景重建",
+  "version": "0.9.25",
   "textures": [
     {
       "file": "honors-reference.jpg",
@@ -17,6 +17,26 @@
       "file": "elephant-west-reference.jpg",
       "original": "IMG_2973.JPG",
       "use": "綠橘側實體輪廓及滑道側邊"
+    },
+    {
+      "original": "IMG_3013.JPG",
+      "use": "坐像正面局部幾何投影",
+      "file": "roundabout-bronze.jpg"
+    },
+    {
+      "original": "IMG_3013.JPG",
+      "use": "圓環樹冠局部紋理",
+      "file": "roundabout-conifer.jpg"
+    },
+    {
+      "original": "IMG_3013.JPG",
+      "use": "花台低矮灌木表面",
+      "file": "roundabout-shrub.jpg"
+    },
+    {
+      "original": "IMG_2932.JPG",
+      "use": "跑道紅色鋪面取樣",
+      "file": "track-rubber.jpg"
     }
   ],
   "method": "依照片勾勒有厚度的幾何，再將對應照片區域以 UV 座標投影到表面；非自動攝影測量或量測成果。",

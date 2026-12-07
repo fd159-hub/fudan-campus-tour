@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildRoundabout } from './roundabout.js?v=0.9.15';
+import { buildRoundabout } from './roundabout.js?v=0.9.25';
 
 const gate = { x: -18, z: 46, depth: 1.1 };
 export const gateView = { x: -7, z: 47.9, yaw: 0, pitch: 0.03 };
