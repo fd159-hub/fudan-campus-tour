@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { elephantSlide } from './trackside.js?v=0.9.24';
 import { roundaboutView, roundaboutBlocked } from './roundabout.js?v=0.9.25';
-import { gateObstacles, gateView } from './architecture.js?v=0.9.25';
+import { gateObstacles } from './architecture.js?v=0.9.26';
 import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView, stairHeight } from './corridor.js?v=0.9.17';
 import { officeObstacles, officeView } from './office.js?v=0.9.14';
-import { createAvatar } from './avatars.js?v=0.9.19';
+import { createAvatar } from './avatars.js?v=0.9.26';
 import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.25';
+
+import {seats,seatContains,entryObstacles,entranceView,guardView,gateDetailView} from './entry.js?v=0.9.26';
 
 export function createGroundWalk({camera,controls,scene,canvas,config,onStart,onExit}){
  const $=s=>document.querySelector(s),panel=$('#walk-panel'),start=$('#walk-start');
@@ -26,8 +28,9 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  const models=new Map();
  let model;
  const firstBuilding=config.floorLayouts['B1:1F'].envelope,secondBuilding=config.floorLayouts['B2:1F'].envelope;
- const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,wallObstacles,corridorObstacles,officeObstacles,sportsObstacles(secondBuilding)).filter(p=>p.id!=='elephant-slide');
+ const solids=Object.entries(config.floorLayouts).filter(([key])=>key.endsWith(':1F')&&key!=='B1:1F').flatMap(([,layout])=>[...layout.plates,...layout.passages]).concat(gateObstacles,entryObstacles,wallObstacles,corridorObstacles,officeObstacles,sportsObstacles(secondBuilding)).filter(p=>p.id!=='elephant-slide');
  const keys=new Set(),held=new Map();let active=false,saved=null,yaw=0,pitch=-.04,look=null,last=0,blockedAt=-Infinity;
+ let seated=null,returnPosition=null;
  let thirdPerson=false,stepPhase=0,heading=0,runEnabled=false,motion={mode:"idle"};
  // Wake on input, not on rendering or weather updates.
  let idleTimer;
@@ -87,7 +90,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   for(const p of areas){const rect=document.createElementNS(svgNS,'rect');for(const [key,value] of Object.entries({x:p.x-p.width/2,y:p.z-p.depth/2,width:p.width,height:p.depth,fill}))rect.setAttribute(key,value);$('#walk-map-buildings').append(rect);}
  }
  for(const b of config.buildings){const rect=document.createElementNS(svgNS,'rect');for(const [k,v] of Object.entries({x:b.x-b.width/2,y:b.z-b.depth/2,width:b.width,height:b.depth,fill:'#cbd7bd',stroke:'#708965','stroke-width':.6}))rect.setAttribute(k,v);$('#walk-map-buildings').append(rect);}
- function blocked(x,z){if(roundaboutBlocked(x,z,radius))return true;if(x<bounds.left+radius||x>bounds.right-radius||z<bounds.north+radius||z>bounds.south-radius)return true;return solids.some(p=>{const cx=Math.max(p.x-p.width/2,Math.min(x,p.x+p.width/2)),cz=Math.max(p.z-p.depth/2,Math.min(z,p.z+p.depth/2));return (x-cx)**2+(z-cz)**2<radius**2;});}
+ function blocked(x,z,aboveSeats=false){if(!aboveSeats&&seats.some(s=>seatContains(s,x,z,radius)))return true;if(roundaboutBlocked(x,z,radius))return true;if(x<bounds.left+radius||x>bounds.right-radius||z<bounds.north+radius||z>bounds.south-radius)return true;return solids.some(p=>{const cx=Math.max(p.x-p.width/2,Math.min(x,p.x+p.width/2)),cz=Math.max(p.z-p.depth/2,Math.min(z,p.z+p.depth/2));return (x-cx)**2+(z-cz)**2<radius**2;});}
  function clear(){keys.clear();held.clear();look=null;document.querySelectorAll('.walk-direction').forEach(b=>b.classList.remove('pressed'));}
  function selectCharacter(){
   const name=character.value;
@@ -105,12 +108,13 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   }
   const slope=THREE.MathUtils.clamp(-.30+pitch*.7,-1.10,.12);
   offset.set(Math.sin(yaw)*Math.cos(slope),-Math.sin(slope),Math.cos(yaw)*Math.cos(slope));
+  if(seated){offset.x*=-1;offset.z*=-1;} // Frame the seated avatar from the aisle.
   focus.set(player.x,player.y-.60,player.z);
   // Shorten the camera boom before it reaches a wall.
   let safe=0;
   for(let distance=.16;distance<=3.68;distance+=.16){
    chase.copy(focus).addScaledVector(offset,distance);
-   if(blocked(chase.x,chase.z))break;
+   if(blocked(chase.x,chase.z,chase.y>.90 || Boolean(seated)))break;
    safe=distance;
   }
   if(safe<.55){
@@ -123,7 +127,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   camera.lookAt(focus);
   avatar.visible=Boolean(model);
   const animate=moving&&!reducedMotion.matches;
-  avatar.position.set(player.x,player.y-1.50,player.z);
+  avatar.position.set(player.x,seated ? .06 : player.y-1.50,player.z);
   avatar.rotation.y=heading;
   model?.userData.pose(stepPhase,animate,motion);
  }
@@ -138,7 +142,7 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
  $('#walk-run').onclick=()=>{runEnabled=!runEnabled;$('#walk-run').setAttribute('aria-pressed',String(runEnabled));};
  perspective.onclick=()=>setPerspective(!thirdPerson);
  character.onchange=selectCharacter;
- function reset(view={x:spawn.x,z:spawn.z,yaw:0}){slideState='ground';warningUntil=0;$('#walk-slide').hidden=true;player.set(view.x,spawn.y,view.z);yaw=heading=view.yaw;pitch=view.pitch??-.04;placeCamera();clear();blockedAt=-Infinity;$('#walk-message').textContent='';}
+ function reset(view={x:spawn.x,z:spawn.z,yaw:0}){seated=null;returnPosition=null;motion={mode:'idle'};$('#walk-seat').hidden=true;slideState='ground';warningUntil=0;$('#walk-slide').hidden=true;player.set(view.x,spawn.y,view.z);yaw=heading=view.yaw;pitch=view.pitch??-.04;placeCamera();clear();blockedAt=-Infinity;$('#walk-message').textContent='';}
  function lookAtSky(direction){
   if(!active){start.click();reset(sportsAreas.track.walk);}
   if(thirdPerson)setPerspective(false);
@@ -161,12 +165,14 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   active=true;controls.enabled=false;camera.fov=68;camera.updateProjectionMatrix();panel.hidden=false;document.body.classList.add('walking');start.setAttribute('aria-expanded','true');reset();last=performance.now();wakeInterface();
   $('#walk-exit').focus({preventScroll:true});requestAnimationFrame(()=>{if(innerWidth<=620)document.querySelector('.viewport').scrollIntoView({behavior:'instant',block:'start'});});
  };
- $('#walk-exit').onclick=()=>stop();$('#walk-reset').onclick=()=>reset();$('#walk-gate').onclick=()=>reset(gateView);
+ $('#walk-exit').onclick=()=>stop();$('#walk-reset').onclick=()=>reset();$('#walk-gate').onclick=()=>reset(gateDetailView);
+ $('#walk-guard').onclick=()=>reset(guardView);
+ $('#walk-hallfront').onclick=()=>reset(entranceView);
  $('#walk-corridor').onclick=()=>reset(corridorView);
  $('#walk-office').onclick=()=>reset(officeView);
  $('#walk-roundabout').onclick=()=>reset(roundaboutView);
  for(const [id,area] of Object.entries(sportsAreas))$('#walk-'+id).onclick=()=>reset(area.walk);
- window.addEventListener('keydown',e=>{if(!active||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape'){e.preventDefault();stop();return;}const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key)){e.preventDefault();keys.add(key);}});
+ window.addEventListener('keydown',e=>{if(!active||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape'){e.preventDefault();stop();return;}const key=e.key.toLowerCase();if(key==='e'&&!e.repeat){e.preventDefault();toggleSeat();return;}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key)){e.preventDefault();keys.add(key);}});
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
  canvas.addEventListener('pointerdown',e=>{if(!active||look||e.button!==0)return;e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
  canvas.addEventListener('pointermove',e=>{if(!active||look?.id!==e.pointerId)return;yaw-=(e.clientX-look.x)*.005;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-look.y)*.004,-.85,maxPitch);look.x=e.clientX;look.y=e.clientY;placeCamera();});
@@ -175,8 +181,38 @@ export function createGroundWalk({camera,controls,scene,canvas,config,onStart,on
   button.addEventListener('pointerdown',e=>{if(!active)return;e.preventDefault();button.setPointerCapture(e.pointerId);held.set(e.pointerId,button.dataset.direction);button.classList.add('pressed');});
   for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>{held.delete(e.pointerId);button.classList.remove('pressed');});
  });
+ const seatButton=$('#walk-seat');
+ function nearbySeat(){
+  if(slideState!=='ground')return null;
+  let best=null,range=1.7;
+  for(const seat of seats){
+   const dx=player.x-seat.x,dz=player.z-seat.z,dist=Math.hypot(dx,dz);
+   if(dist<range && (seat.type==='bench'||dx*Math.sin(seat.yaw)+dz*Math.cos(seat.yaw)<.10)){
+    best=seat;range=dist;
+   }
+  }
+  return best;
+ }
+ function toggleSeat(){
+  if(!active)return;
+  if(seated){
+   player.copy(returnPosition);seated=null;motion={mode:'idle'};
+  }else{
+   const seat=nearbySeat();if(!seat)return;
+   returnPosition=player.clone();seated=seat;
+   player.set(seat.x,1.27,seat.z);heading=yaw=seat.yaw;pitch=0;motion={mode:'seat'};
+  }
+  clear();wakeInterface();placeCamera();
+ }
+ seatButton.onclick=toggleSeat;
  function update(now){
   if(!active)return;const dt=Math.max(0,Math.min((now-last)/1000,.15));last=now;
+  seatButton.hidden=!(seated||nearbySeat());
+  seatButton.textContent=seated?'起身':'坐下';
+  if(seated){
+   if(keys.has('arrowleft'))yaw+=dt*1.4;if(keys.has('arrowright'))yaw-=dt*1.4;
+   placeCamera();return;
+  }
   if(slideState==='sliding'){
    slideProgress=Math.min(1,slideProgress+dt/2.25);
    const t=slideProgress*slideProgress*(3-2*slideProgress);

@@ -10,7 +10,7 @@ export async function initLandscapes() {
   const search = dialog.querySelector('input');
   let items;
   try {
-    const response = await fetch('./data/landscapes.json?v=0.9.25');
+    const response = await fetch('./data/landscapes.json?v=0.9.26');
     if (!response.ok) throw Error();
     items = await response.json();
   } catch {

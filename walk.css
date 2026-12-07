@@ -36,8 +36,8 @@ body.walking{overflow:hidden}
 @media(pointer:fine){.walking .walk-pad{opacity:.45}.walking .walk-pad:hover,.walking .walk-pad:focus-within{opacity:1}}
 
 .walk-toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);margin:0;padding:8px 12px;border-radius:8px;background:#fff8dfed;pointer-events:none;font-size:12px!important;text-align:center}
-#walk-slide{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);pointer-events:auto;white-space:nowrap}
-#walk-slide[hidden]{display:none}
+#walk-slide,#walk-seat{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);pointer-events:auto;white-space:nowrap}
+#walk-slide[hidden],#walk-seat[hidden]{display:none}
 
 /* Idle hides interface only; the scene, sky and weather simulation keep running. */
 .walking #walk-panel,.walking #campus-weather,.walking #labels-layer,.walking #neighborhood-credit{transition:opacity .25s ease,visibility .25s}

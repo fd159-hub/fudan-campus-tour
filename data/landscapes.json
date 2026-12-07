@@ -2,7 +2,7 @@
   {
     "id": 1,
     "name": "步步高升迎學門",
-    "description": "從校門出發，開始認識復旦校園。",
+    "description": "紅磚大門左端以弧線收尾。拱下的舞者到了傍晚會逐漸亮起。",
     "video": "https://youtu.be/WEIJ_1nvE1Q",
     "qr": "assets/landscapes/qr-1.png",
     "walk": "gate"
@@ -10,15 +10,15 @@
   {
     "id": 2,
     "name": "護幼成長博士亭",
-    "description": "在涼亭休憩，享受閱讀與交流的時光。",
+    "description": "校門旁的警衛室有挑出的屋簷，側牆邊的一排小椅可以坐下休息。",
     "video": null,
     "qr": null,
-    "walk": null
+    "walk": "guard"
   },
   {
     "id": 3,
     "name": "陽光圓環展風采",
-    "description": "從大門走向中廊，彩色放射鋪面圍著花台。朝向大門的金色坐像就在樹叢前方。",
+    "description": "從大門走向中廊，彩色放射鋪面圍著花台。朝向大門的金色坐像就在樹叢前方。圓環外側的彩色木椅可坐下休息。",
     "video": "https://youtu.be/qhfRn7Cw1gU",
     "qr": "assets/landscapes/qr-3.png",
     "walk": "roundabout"
@@ -42,10 +42,10 @@
   {
     "id": 6,
     "name": "十全十美彩學廊",
-    "description": "沿著繽紛中廊，探索學習與校園風景。",
+    "description": "從圓環望向中廊，可看見校徽、陽臺與入口上方的英文校名。",
     "video": "https://youtu.be/19HJOxt8Zxs",
     "qr": "assets/landscapes/qr-6.png",
-    "walk": "corridor"
+    "walk": "hallfront"
   },
   {
     "id": 7,

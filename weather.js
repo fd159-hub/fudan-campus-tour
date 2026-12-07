@@ -146,6 +146,8 @@ export function startCampusWeather(scene, hemisphere, sun, lookAtSky) {
     const current = saved && now.getTime() - Date.parse(saved.weather.time) < observationMaxAge ? saved.weather : null;
     const direction = solarDirection(now);
     const daylight = THREE.MathUtils.smoothstep(direction.y, -.12, .20);
+    const dancers=scene.getObjectByName('gate-dancer-lights');
+    if(dancers) dancers.userData.face.emissiveIntensity=2.3*(1-THREE.MathUtils.smoothstep(direction.y,-.075,.015));
     const cloud = current ? THREE.MathUtils.clamp(current.cloud_cover / 100, 0, 1) : 0;
     clouds.set(cloud, daylight, enabled);
     const [, kind] = current ? conditions(current.weather_code) : ['', 'clear'];

@@ -1,6 +1,6 @@
 {
-  "scope": "校園圍牆內第一、二批實景重建",
-  "version": "0.9.25",
+  "scope": "圍牆內第一至第三批重建及大門外觀",
+  "version": "0.9.26",
   "textures": [
     {
       "file": "honors-reference.jpg",
@@ -37,6 +37,26 @@
       "original": "IMG_2932.JPG",
       "use": "跑道紅色鋪面取樣",
       "file": "track-rubber.jpg"
+    },
+    {
+      "file": "gate-dancer.jpg",
+      "original": "IMG_3050.JPG",
+      "use": "依正面局部勾勒舞者並投影照片，暮光以後增加自發光"
+    },
+    {
+      "file": "gate-foliage.jpg",
+      "original": "IMG_3050.JPG",
+      "use": "舞者背景綠籬"
+    },
+    {
+      "file": "guard-wall.jpg",
+      "original": "IMG_3037.JPG",
+      "use": "警衛室側面牆體"
+    },
+    {
+      "file": "corridor-entry-sign.jpg",
+      "original": "IMG_3055.JPG",
+      "use": "中廊正面英文校名"
     }
   ],
   "method": "依照片勾勒有厚度的幾何，再將對應照片區域以 UV 座標投影到表面；非自動攝影測量或量測成果。",

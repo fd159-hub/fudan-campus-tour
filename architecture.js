@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildRoundabout } from './roundabout.js?v=0.9.25';
 
+import {buildEntryDetails} from './entry.js?v=0.9.26';
+
 const gate = { x: -18, z: 46, depth: 1.1 };
 export const gateView = { x: -7, z: 47.9, yaw: 0, pitch: 0.03 };
 const gatePosts = [
@@ -143,9 +145,12 @@ export function buildSchoolGate(scene) {
   scene.add(group);
 
   const shape = new THREE.Shape();
+  // Left of the pier the brick wing cantilevers: its curved soffit ends in a short fascia.
   shape.moveTo(-10.8, 0);
-  shape.lineTo(-10.8, 4.25);
-  shape.quadraticCurveTo(-9.4, 4.8, -9.2, 6.25);
+  shape.lineTo(-10.8, 1.22);
+  shape.bezierCurveTo(-10.82,2.65,-12.48,3.78,-14.12,3.86);
+  shape.lineTo(-14.12,4.52);
+  shape.bezierCurveTo(-11.15,4.66,-9.63,5.22,-9.2,6.25);
   shape.lineTo(-8.75, 6.25);
   shape.bezierCurveTo(-8.45, 4.65, -6.55, 4.35, -4.0, 4.5);
   shape.bezierCurveTo(-1.75, 4.55, -0.9, 5.7, -0.5, 8.4);
@@ -181,6 +186,7 @@ export function buildSchoolGate(scene) {
   scene.add(plaza);
   block(plaza, finish(0xc0a680), -12, -0.15, 26.6, 34, 0.12, 20.5);
   buildRoundabout(plaza);
+  buildEntryDetails(plaza);
   block(plaza, finish(0x9b5b4d), -12, -0.06, 34, 34, 0.02, 0.55);
   return { group, plaza };
 }
@@ -224,9 +230,19 @@ export function buildFirstBuildingFront(parent, building, floor, y, floorHeight)
   for (const x of [entry - 4.28, entry + 4.28]) block(group, floor === '1F' ? cream : rose, x, y + 1.68, front - 0.32, 0.75, 3.35, 0.76).castShadow = true;
   if (floor === '1F') {
     block(group, cream, entry, y + 3.04, front - 0.05, 8.1, 0.8, 0.9);
-    const sign = textSign('FuDan Elementary School', 7.65, 0.7, '#4a3a35');
-    sign.position.set(entry, y + 3.08, front + 0.416);
-    group.add(sign);
+    const signMap=new THREE.TextureLoader().load(new URL('./assets/reconstruction/corridor-entry-sign.jpg',import.meta.url).href);
+    signMap.colorSpace=THREE.SRGBColorSpace;
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(7.6,.78),new THREE.MeshStandardMaterial({map:signMap}));
+    sign.name='corridor-entrance-sign';
+    sign.position.set(entry,y+3.10,front+.416);group.add(sign);
+    for(const side of [-1,1]){
+      const curve=new THREE.Shape();
+      curve.moveTo(0,0);curve.lineTo(.48,0);curve.lineTo(.48,1.6);
+      curve.quadraticCurveTo(.49,2.58,1.18,2.64);curve.lineTo(1.18,3.42);
+      curve.lineTo(-.36,3.42);curve.lineTo(-.36,2.67);curve.lineTo(0,2.67);curve.closePath();
+      const pier=new THREE.Mesh(new THREE.ExtrudeGeometry(curve,{depth:.62,bevelEnabled:false}),cream);
+      pier.scale.x=-side;pier.position.set(entry+side*4.3,y,front-.21);group.add(pier);
+    }
   } else {
     block(group, roseLight, entry, y + 2.05, front - 0.65, 7.8, 2.95, 0.38);
     block(group, glazing, entry, y + 1.27, front - 0.415, 6.85, 1.12, 0.08);
@@ -252,6 +268,12 @@ export function buildFirstBuildingFront(parent, building, floor, y, floorHeight)
     repeatedBlocks(group, bronze, curve);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.map(([x, h, z]) => new THREE.Vector3(x, h + 0.46, z))), new THREE.LineBasicMaterial({ color: 0x907751 }));
     group.add(line);
+  }
+  if (floor === '3F') {
+    const emblem=new THREE.TextureLoader().load(new URL('./school-logo.png',import.meta.url).href);
+    emblem.colorSpace=THREE.SRGBColorSpace;
+    const badge=new THREE.Mesh(new THREE.PlaneGeometry(1.52,1.42),new THREE.MeshStandardMaterial({map:emblem,transparent:true,alphaTest:.08}));
+    badge.position.set(entry,y+2.75,front-.39);group.add(badge);
   }
   if (floor === '4F') block(group, roof, building.x, y + floorHeight - 0.04, front - 0.66, building.width - 0.25, 0.16, 1.2);
   return group;

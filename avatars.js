@@ -154,6 +154,12 @@ export function createAvatar(girl) {
   }
   group.userData.joints = {legs,arms,body};
   group.userData.pose = (phase, moving, motion = {}) => {
+    if(motion.mode==='seat'){
+      body.position.y=0;body.rotation.z=0;
+      for(const {hip,knee,ankle} of legs){hip.rotation.x=1.50;knee.rotation.x=-1.50;ankle.rotation.x=0;}
+      for(const {shoulder,elbow} of arms){shoulder.rotation.x=.42;elbow.rotation.x=.8;}
+      group.userData.motion='seat';return;
+    }
     if(motion.mode==='slide'){
       body.position.y=-.31;body.rotation.z=0;
       for(const {hip,knee,ankle} of legs){hip.rotation.x=1.45;knee.rotation.x=-.14;ankle.rotation.x=-.1;}
