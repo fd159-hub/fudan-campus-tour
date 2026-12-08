@@ -6,7 +6,7 @@ import { sidewalks, wallObstacles, walkBounds } from './perimeter.js';
 import { corridorObstacles, corridorView, stairHeight, corridorGroundHeight, onEntrySteps } from './corridor.js?v=0.9.27';
 import { officeObstacles, officeView } from './office.js?v=0.9.14';
 import { createAvatar } from './avatars.js?v=0.9.26';
-import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.25';
+import { basketballConnections, sportsAreas, sportsObstacles } from './sports.js?v=0.9.28';
 
 import {seats,seatContains,entryObstacles,entranceView,guardView,gateDetailView} from './entry.js?v=0.9.27';
 

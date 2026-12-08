@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { buildTrackside, elephantArea, tracksideObstacles } from './trackside.js?v=0.9.24';
 
 // Photo-based placements in the existing campus model. Positive Z is south.
-const track = { x: -76, z: -5, straight: 25.5, radius: 17.5 };
+const laneWidth = .93; // Metres between successive lane markings, confirmed on site.
+const laneCount = 5;
+const innerLaneRadius = 13.3;
+const racingWidth = laneWidth * laneCount;
+const edgeMargin = .05;
+const track = { x: -76, z: -5, straight: 25.5, radius: innerLaneRadius + racingWidth + edgeMargin };
 const court = { x: -40, z: -24, width: 25, depth: 37 };
 const colors = { track: 0xb74735, green: 0x629854, blue: 0x2759b0, red: 0xb84935, white: 0xf3eee0, yellow: 0xe2d269 };
 
@@ -166,9 +171,10 @@ export function buildSportsGrounds(scene, firstBuilding, secondBuilding) {
     travel+=span;
   }
   paint(capsule(11.85),{closed:true,width:.065,y:-.054});
-  surface(rectangle(-60.7, 0, 4.05, 87), -.13, colors.track);
-  for (let lane = 0; lane <= 5; lane++) {
-    const radius = 13.3 + lane * .83;
+  const insideX = track.x + innerLaneRadius;
+  surface(rectangle(insideX + racingWidth / 2, 0, racingWidth + 2 * edgeMargin, 87), -.13, colors.track);
+  for (let lane = 0; lane <= laneCount; lane++) {
+    const radius = innerLaneRadius + lane * laneWidth;
     paint(capsule(radius), { closed: true, y: -.075 });
     const x = track.x + radius;
     paint([[x, -43.5], [x, -30.5]], { y: -.075 });
@@ -178,16 +184,16 @@ export function buildSportsGrounds(scene, firstBuilding, secondBuilding) {
       paint([[x,bendStart+offset],[x,bendStart+Math.min(offset+.65,crossing)]],{y:-.073});
     }
     paint([[x,bendStart+crossing],[x,43.5]],{y:-.075});
-    if(lane<5) paint([[x,29.3],[x+.83,29.3]],{color:colors.yellow,width:.075,y:-.068});
-    if (lane < 5) {
+    if (lane < laneCount) {
+      paint([[x,29.3],[x+laneWidth,29.3]],{color:colors.yellow,width:.075,y:-.068});
       const angle = -.2 - lane * .079;
-      const stagger = [radius, radius + .83].map(r => [
+      const stagger = [radius, radius + laneWidth].map(r => [
         track.x + r * Math.cos(angle), track.z - track.straight + r * Math.sin(angle)
       ]);
       paint(stagger, { y: -.07 });
     }
   }
-  paint([[-62.7, 32], [-58.55, 32]], { width: .11, y: -.07 });
+  paint([[insideX, 32], [insideX + racingWidth, 32]], { width: .11, y: -.07 });
 
   surface(rectangle(court.x, court.z, court.width, court.depth), -.075, colors.green);
   const connections = basketballConnections(firstBuilding, secondBuilding);
